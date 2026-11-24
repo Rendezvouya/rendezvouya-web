@@ -7,19 +7,54 @@ $filterSpec = $filterSpec ?? '';
 $filterGov = $filterGov ?? '';
 $filterQuery = $filterQuery ?? '';
 $govs = $governorates ?? [];
+$upcomingCount = (int) ($upcomingCount ?? 0);
+$userName = (string) ($userName ?? '');
 $errors = $errors ?? [];
 $flashSuccess = $flashSuccess ?? '';
 $slots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
+
+$initialsFor = static function (string $fullName): string {
+    $parts = preg_split('/\s+/', trim($fullName)) ?: [];
+    $ini = '';
+    foreach (array_slice($parts, 0, 2) as $p) {
+        $ini .= mb_strtoupper(mb_substr($p, 0, 1));
+    }
+    return $ini !== '' ? $ini : 'MD';
+};
 ?>
-<div class="page-header">
-    <div>
-        <h1>Médecins &amp; Rendez-vous</h1>
-        <p>Recherchez un médecin par spécialité ou gouvernorat et réservez votre créneau.</p>
+
+<!-- PERSONALIZED CLIENT WELCOME BANNER -->
+<section class="client-welcome mb-24" aria-labelledby="welcome-heading">
+    <div class="client-welcome-text">
+        <span class="hero-eyebrow"><i class="fa-solid fa-sparkles" aria-hidden="true"></i> Espace Santé Personnel</span>
+        <h1 id="welcome-heading">Bonjour<?= $userName !== '' ? ', ' . $e($userName) : '' ?></h1>
+        <p>Trouvez votre praticien, réservez en un clic avec estimation CNAM ou utilisez l'Assistant Symptômes IA.</p>
     </div>
-    <a href="index.php?action=assistant" class="btn btn-outline">
-        <i class="fa-solid fa-robot" aria-hidden="true"></i> Besoin d'aide ? Assistant IA
-    </a>
-</div>
+
+    <div class="client-quick-grid">
+        <a href="index.php?action=user_space" class="quick-tile">
+            <span class="quick-tile-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></span>
+            <div>
+                <strong><?= $upcomingCount ?> RDV à venir</strong>
+                <span>Voir mon calendrier &amp; fiche</span>
+            </div>
+        </a>
+        <a href="index.php?action=assistant" class="quick-tile">
+            <span class="quick-tile-icon quick-tile-icon--info"><i class="fa-solid fa-robot" aria-hidden="true"></i></span>
+            <div>
+                <strong>Assistant IA</strong>
+                <span>Analyser mes symptômes</span>
+            </div>
+        </a>
+        <a href="index.php?action=store" class="quick-tile">
+            <span class="quick-tile-icon quick-tile-icon--success"><i class="fa-solid fa-kit-medical" aria-hidden="true"></i></span>
+            <div>
+                <strong>Parapharmacie</strong>
+                <span>Commander du matériel</span>
+            </div>
+        </a>
+    </div>
+</section>
 
 <?php if ($flashSuccess !== ''): ?>
     <div class="alert alert-success"><?= $e($flashSuccess) ?></div>
@@ -32,12 +67,13 @@ $slots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00'
     </div>
 <?php endif; ?>
 
-<div class="card mb-24">
+<!-- SEARCH & SPECIALTY CHIPS -->
+<section class="card search-panel mb-24" aria-label="Rechercher un médecin">
     <form method="GET" action="index.php" class="filter-bar">
         <input type="hidden" name="action" value="directory">
         <div class="form-group">
-            <label for="filter_q">Recherche</label>
-            <input type="text" id="filter_q" name="q" value="<?= $e($filterQuery) ?>" placeholder="Nom du médecin ou spécialité...">
+            <label for="filter_q">Recherche par nom ou spécialité</label>
+            <input type="text" id="filter_q" name="q" value="<?= $e($filterQuery) ?>" placeholder="Ex: Pr. Amira, Cardiologie, Tunis...">
         </div>
         <div class="form-group">
             <label for="filter_spec">Spécialité</label>
@@ -57,12 +93,33 @@ $slots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00'
                 <?php endforeach; ?>
             </select>
         </div>
-        <button type="submit" class="btn btn-primary">Filtrer</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Filtrer
+        </button>
     </form>
-</div>
 
+    <div class="specialty-chips" aria-label="Filtres rapides par spécialité">
+        <a href="index.php?action=directory<?= $filterGov !== '' ? '&governorate=' . urlencode($filterGov) : '' ?>"
+           class="chip <?= $filterSpec === '' ? 'chip--active' : '' ?>">
+            Toutes (<?= count($doctors) ?>)
+        </a>
+        <?php foreach (array_keys($catalog) as $specName): ?>
+            <a href="index.php?action=directory&specialty=<?= urlencode($specName) ?><?= $filterGov !== '' ? '&governorate=' . urlencode($filterGov) : '' ?>"
+               class="chip <?= $filterSpec === $specName ? 'chip--active' : '' ?>">
+                <?= $e($specName) ?>
+            </a>
+        <?php endforeach; ?>
+    </div>
+</section>
+
+<!-- DOCTOR CARDS GRID -->
 <?php if (empty($doctors)): ?>
-    <div class="card"><p class="muted">Aucun médecin trouvé avec ces critères.</p></div>
+    <div class="card empty-state">
+        <i class="fa-solid fa-user-doctor" aria-hidden="true"></i>
+        <h3>Aucun médecin trouvé</h3>
+        <p class="muted">Essayez d'élargir votre recherche ou réinitialisez les filtres.</p>
+        <a href="index.php?action=directory" class="btn btn-outline btn-sm">Afficher tous les médecins</a>
+    </div>
 <?php else: ?>
     <div class="grid-2">
         <?php foreach ($doctors as $doc): ?>
@@ -70,22 +127,37 @@ $slots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00'
             $docId = $doc->getId();
             $spec = $doc->getSpecialty() ?: 'Médecine Générale';
             $fee = $doc->getConsultationFee();
+            $isProf = $doc->getDoctorTitle() === 'Pr.';
+            $initials = $initialsFor($doc->getFullName());
             ?>
             <article class="card doctor-card">
-                <div class="doctor-header">
-                    <div>
-                        <h3><?= $e($doc->getDisplayName()) ?></h3>
-                        <div class="doctor-meta">
-                            <span class="badge badge-info"><?= $e($spec) ?></span>
-                            <span class="badge"><?= $e($doc->getGovernorate()) ?></span>
-                            <span class="badge"><?= $e($doc->getCnamMode()) ?></span>
+                <header class="doctor-header">
+                    <div class="doctor-identity">
+                        <div class="doc-avatar <?= $isProf ? 'doc-avatar--prof' : '' ?>" aria-hidden="true"><?= $e($initials) ?></div>
+                        <div>
+                            <div class="doctor-title-row">
+                                <h3><?= $e($doc->getDisplayName()) ?></h3>
+                                <?php if ($isProf): ?>
+                                    <span class="badge badge-warning">Professeur</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="doctor-meta">
+                                <span class="badge badge-info"><?= $e($spec) ?></span>
+                                <span class="badge"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $e($doc->getGovernorate()) ?></span>
+                                <span class="badge badge-success"><?= $e($doc->getCnamMode()) ?></span>
+                            </div>
+                            <p class="doctor-phone">
+                                <i class="fa-solid fa-phone" aria-hidden="true"></i> <?= $e($doc->getPhone() ?: 'Non renseigné') ?>
+                            </p>
                         </div>
-                        <p class="muted mt-16" style="margin-bottom:0;font-size:0.85rem;">Tél : <?= $e($doc->getPhone()) ?></p>
                     </div>
-                    <div class="price-tag"><?= number_format($fee, 0) ?> TND</div>
-                </div>
+                    <div class="price-pill">
+                        <strong><?= number_format($fee, 0) ?> TND</strong>
+                        <span>Consultation</span>
+                    </div>
+                </header>
 
-                <form method="POST" action="index.php?action=book_rdv" class="form-stack" data-validate="true" novalidate>
+                <form method="POST" action="index.php?action=book_rdv" class="booking-panel form-stack" data-validate="true" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                     <input type="hidden" name="doctor_id" value="<?= $docId ?>">
 
@@ -118,12 +190,14 @@ $slots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00'
                                 <option value="jaune">Carnet Jaune (70%)</option>
                                 <option value="rouge">Carnet Rouge (90%)</option>
                                 <option value="apci">APCI (100%)</option>
-                                <option value="none">Sans CNAM (0%)</option>
+                                <option value="none">Sans CNAM</option>
                             </select>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-block">Confirmer le rendez-vous</button>
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Confirmer le rendez-vous
+                    </button>
                 </form>
             </article>
         <?php endforeach; ?>

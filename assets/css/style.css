@@ -733,3 +733,577 @@ tbody tr:last-child th {
         padding: 0.15rem 0.2rem;
     }
 }
+
+
+/* ==========================================================================
+   Landing Page & Elevated Client Experience
+   ========================================================================== */
+
+.btn-lg {
+    padding: 0.72rem 1.35rem;
+    font-size: 0.96rem;
+    border-radius: 8px;
+}
+
+.btn-primary {
+    box-shadow: 0 2px 6px rgba(185, 28, 28, 0.22);
+}
+
+.btn-primary:hover {
+    box-shadow: 0 4px 12px rgba(185, 28, 28, 0.28);
+}
+
+.btn-white {
+    background: #ffffff;
+    color: var(--primary);
+    border-color: #ffffff;
+    font-weight: 700;
+}
+
+.btn-white:hover {
+    background: #fef2f2;
+}
+
+.btn-ghost-white {
+    background: transparent;
+    color: #ffffff;
+    border: 1.5px solid rgba(255, 255, 255, 0.7);
+}
+
+.btn-ghost-white:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+/* --- Public Hero Banner --- */
+.hero-banner {
+    background: linear-gradient(135deg, #fff5f5 0%, #ffffff 52%, #fef2f2 100%);
+    border: 1px solid #fecaca;
+    border-radius: 18px;
+    padding: 3rem 2.5rem 2.5rem;
+    margin-bottom: 2.5rem;
+    box-shadow: 0 12px 32px rgba(185, 28, 28, 0.06);
+}
+
+.hero-content {
+    max-width: 860px;
+}
+
+.hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: var(--primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    margin-bottom: 1rem;
+}
+
+.hero-banner h1 {
+    margin: 0 0 0.85rem;
+    font-size: clamp(1.75rem, 3.2vw, 2.55rem);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: var(--text);
+}
+
+.hero-lead {
+    margin: 0 0 1.6rem;
+    font-size: 1.04rem;
+    color: var(--text-muted);
+    max-width: 68ch;
+}
+
+.hero-search {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 0.65rem;
+    background: var(--surface);
+    padding: 0.6rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    margin-bottom: 1.25rem;
+}
+
+.hero-search-field {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding-inline: 0.7rem;
+    border-radius: 8px;
+    background: var(--surface-subtle);
+}
+
+.hero-search-field i {
+    color: var(--primary);
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.hero-search-field select {
+    border: 0;
+    background: transparent;
+    padding: 0.65rem 0.25rem;
+    box-shadow: none;
+}
+
+.hero-search-field select:focus {
+    box-shadow: none;
+}
+
+.hero-search-btn {
+    padding-inline: 1.35rem;
+    white-space: nowrap;
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.hero-trust-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(185, 28, 28, 0.14);
+}
+
+.trust-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.trust-stat strong {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--primary);
+}
+
+.trust-stat span {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+/* --- Landing Sections --- */
+.landing-section {
+    margin-bottom: 3rem;
+}
+
+.section-heading {
+    margin-bottom: 1.5rem;
+}
+
+.section-heading--split {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.section-kicker {
+    display: inline-block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--primary);
+    margin-bottom: 0.35rem;
+}
+
+.section-heading h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.55rem;
+    letter-spacing: -0.02em;
+}
+
+.section-heading p {
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.service-card,
+.doctor-preview-card,
+.step-card,
+.doctor-card {
+    container-type: inline-size;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.service-card:hover,
+.doctor-preview-card:hover,
+.step-card:hover,
+.doctor-card:hover {
+    border-color: #fca5a5;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    transform: translateY(-2px);
+}
+
+.service-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    margin-bottom: 0.9rem;
+}
+
+.service-card h3,
+.step-card h3 {
+    margin: 0 0 0.45rem;
+    font-size: 1.05rem;
+}
+
+.service-card p,
+.step-card p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.step-num {
+    display: inline-block;
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--primary);
+    background: var(--primary-soft);
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    margin-bottom: 0.85rem;
+}
+
+/* --- Doctor Avatars & Preview Cards --- */
+.doc-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #fee2e2, #fecaca);
+    color: var(--primary);
+    font-weight: 800;
+    font-size: 1rem;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.doc-avatar--prof {
+    background: linear-gradient(135deg, #fef3c7, #fde68a);
+    color: #92400e;
+}
+
+.doc-preview-top {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 0.9rem;
+}
+
+.doc-preview-info h3 {
+    margin: 0 0 0.25rem;
+    font-size: 1.02rem;
+}
+
+.doc-preview-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+}
+
+.doc-preview-details i {
+    color: var(--primary);
+    width: 16px;
+}
+
+.doc-preview-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border);
+}
+
+/* --- Bottom CTA Banner --- */
+.cta-banner {
+    background: linear-gradient(135deg, #991b1b 0%, #b91c1c 60%, #dc2626 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 2.25rem 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    box-shadow: 0 14px 32px rgba(185, 28, 28, 0.22);
+}
+
+.cta-banner h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.5rem;
+    color: #ffffff;
+}
+
+.cta-banner p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.cta-banner-actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+/* --- Logged-in Client Welcome Banner --- */
+.client-welcome {
+    background: linear-gradient(135deg, #fff5f5 0%, #ffffff 55%, #f8fafc 100%);
+    border: 1px solid #fecaca;
+    border-radius: 16px;
+    padding: 1.75rem 2rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.client-welcome h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.65rem;
+    letter-spacing: -0.02em;
+}
+
+.client-welcome p {
+    margin: 0 0 1.25rem;
+    color: var(--text-muted);
+}
+
+.client-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+}
+
+.quick-tile {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.9rem 1rem;
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.quick-tile:hover {
+    text-decoration: none;
+    border-color: #fca5a5;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+    transform: translateY(-1px);
+}
+
+.quick-tile strong {
+    display: block;
+    font-size: 0.95rem;
+    color: var(--text);
+}
+
+.quick-tile span {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.quick-tile-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    display: grid;
+    place-items: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+}
+
+.quick-tile-icon--info {
+    background: var(--info-soft);
+    color: var(--info);
+}
+
+.quick-tile-icon--success {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+/* --- Specialty Quick Chips --- */
+.specialty-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border);
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    text-decoration: none;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.chip:hover {
+    text-decoration: none;
+    color: var(--primary);
+    border-color: #fca5a5;
+    background: var(--primary-soft);
+}
+
+.chip--active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+}
+
+.chip--active:hover {
+    background: var(--primary-hover);
+    color: #ffffff;
+}
+
+/* --- Enhanced Doctor Cards --- */
+.doctor-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+}
+
+.doctor-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+}
+
+.doctor-title-row h3 {
+    margin: 0;
+    font-size: 1.08rem;
+}
+
+.doctor-phone {
+    margin: 0.45rem 0 0;
+    font-size: 0.83rem;
+    color: var(--text-muted);
+}
+
+.price-pill {
+    text-align: right;
+    background: var(--primary-soft);
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    padding: 0.4rem 0.75rem;
+    flex-shrink: 0;
+}
+
+.price-pill strong {
+    display: block;
+    font-size: 1.05rem;
+    color: var(--primary);
+    line-height: 1.15;
+}
+
+.price-pill span {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+
+.booking-panel {
+    margin-top: 1rem;
+    padding: 1rem;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+}
+
+.empty-state i {
+    font-size: 2rem;
+    color: var(--text-muted);
+    margin-bottom: 0.75rem;
+}
+
+@container (width < 420px) {
+    .doctor-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .price-pill {
+        text-align: left;
+    }
+}
+
+@media (max-width: 960px) {
+    .grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hero-search {
+        grid-template-columns: 1fr;
+    }
+    .hero-trust-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .client-quick-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .hero-banner {
+        padding: 1.75rem 1.25rem;
+    }
+    .grid-4 {
+        grid-template-columns: 1fr;
+    }
+    .cta-banner {
+        padding: 1.5rem 1.25rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .service-card,
+    .doctor-preview-card,
+    .step-card,
+    .doctor-card,
+    .quick-tile {
+        transition: none;
+        transform: none;
+    }
+}

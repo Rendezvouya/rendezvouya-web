@@ -7,7 +7,7 @@ if (!function_exists('navActive')) {
 }
 
 $isLogged = isset($_SESSION['user_id'], $_SESSION['role']);
-$currentPage = (string) ($currentPage ?? 'login');
+$currentPage = (string) ($currentPage ?? 'home');
 $displayName = htmlspecialchars((string) ($_SESSION['full_name'] ?? ($_SESSION['username'] ?? '')), ENT_QUOTES, 'UTF-8');
 $displayRole = htmlspecialchars((string) ($_SESSION['role'] ?? 'user'), ENT_QUOTES, 'UTF-8');
 $cartCount = (int) ($cartCount ?? 0);
@@ -21,7 +21,7 @@ $homeAction = match ($displayRole) {
 ?>
 <header class="fo-navbar">
     <div class="container nav-inner">
-        <a href="index.php?action=<?= $isLogged ? $homeAction : 'login' ?>" class="brand-logo">
+        <a href="index.php?action=<?= $isLogged ? $homeAction : 'home' ?>" class="brand-logo">
             <span class="brand-icon"><img src="assets/img/brand-icon.png" alt="Rendezvouya"></span>
             <span>Rendezvouya</span>
         </a>
@@ -65,13 +65,13 @@ $homeAction = match ($displayRole) {
                         <i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Médecins &amp; RDV
                     </a>
                     <a href="index.php?action=user_space" class="nav-link <?= navActive('user_space', $currentPage) ?>" <?= $currentPage === 'user_space' ? 'aria-current="page"' : '' ?>>
-                        <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Ma Fiche &amp; Calendrier
+                        <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Ma Fiche &amp; RDV
                     </a>
                     <a href="index.php?action=assistant" class="nav-link <?= navActive('assistant', $currentPage) ?>" <?= $currentPage === 'assistant' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-robot" aria-hidden="true"></i> Assistant IA
                     </a>
                     <a href="index.php?action=offers" class="nav-link <?= navActive('offers', $currentPage) ?>" <?= $currentPage === 'offers' ? 'aria-current="page"' : '' ?>>
-                        <i class="fa-solid fa-hospital" aria-hidden="true"></i> Cliniques &amp; Offres
+                        <i class="fa-solid fa-hospital" aria-hidden="true"></i> Cliniques
                     </a>
                     <a href="index.php?action=store" class="nav-link <?= navActive('store', $currentPage) ?>" <?= $currentPage === 'store' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Parapharmacie
@@ -89,18 +89,24 @@ $homeAction = match ($displayRole) {
                     </a>
                 <?php endif; ?>
             <?php else: ?>
-                <a href="index.php?action=login" class="nav-link <?= navActive('login', $currentPage) ?>" <?= $currentPage === 'login' ? 'aria-current="page"' : '' ?>>
-                    Connexion
+                <a href="index.php?action=home" class="nav-link <?= navActive('home', $currentPage) ?>" <?= $currentPage === 'home' ? 'aria-current="page"' : '' ?>>
+                    Accueil
                 </a>
-                <a href="index.php?action=register" class="nav-link <?= navActive('register', $currentPage) ?>" <?= $currentPage === 'register' ? 'aria-current="page"' : '' ?>>
-                    Inscription
+                <a href="index.php?action=home#services" class="nav-link">
+                    Nos Services
+                </a>
+                <a href="index.php?action=home#medecins" class="nav-link">
+                    Médecins
+                </a>
+                <a href="index.php?action=home#comment-ca-marche" class="nav-link">
+                    Comment ça marche
                 </a>
             <?php endif; ?>
         </nav>
 
         <?php if ($isLogged): ?>
             <div class="nav-user-actions">
-                <a href="index.php?action=profile" class="user-badge" title="Modifier mon profil" style="text-decoration:none;color:inherit;">
+                <a href="index.php?action=profile" class="user-badge" title="Modifier mon profil">
                     <span class="user-name"><?= $displayName ?></span>
                     <span class="role-badge"><?= strtoupper($displayRole) ?></span>
                 </a>
@@ -108,6 +114,15 @@ $homeAction = match ($displayRole) {
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                     <button type="submit" class="btn btn-outline-danger btn-sm">Déconnexion</button>
                 </form>
+            </div>
+        <?php else: ?>
+            <div class="nav-user-actions">
+                <a href="index.php?action=login" class="btn btn-outline btn-sm <?= navActive('login', $currentPage) ?>">
+                    Connexion
+                </a>
+                <a href="index.php?action=register" class="btn btn-primary btn-sm">
+                    S'inscrire
+                </a>
             </div>
         <?php endif; ?>
     </div>

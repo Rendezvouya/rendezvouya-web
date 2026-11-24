@@ -60,7 +60,7 @@ $homeForRole = static function (string $role): string {
     };
 };
 
-$defaultAction = $auth->isAuthenticated() ? $homeForRole((string) ($_SESSION['role'] ?? 'user')) : 'login';
+$defaultAction = $auth->isAuthenticated() ? $homeForRole((string) ($_SESSION['role'] ?? 'user')) : 'home';
 $action = (string) ($_GET['action'] ?? $defaultAction);
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
@@ -91,6 +91,21 @@ $redirectWithFlash = static function (string $targetUrl, array $result): void {
 
 // 5. ROUTAGE DES ACTIONS FRONT OFFICE & BACK OFFICE
 switch ($action) {
+    case 'home':
+        $allDoctors = $front->getDoctors();
+        $front->render('home', [
+            'pageTitle'    => 'Rendezvouya — Prenez rendez-vous médical en ligne en Tunisie',
+            'currentPage'  => 'home',
+            'csrfToken'    => $csrfToken,
+            'cartCount'    => $cartCount,
+            'doctors'      => array_slice($allDoctors, 0, 6),
+            'doctorCount'  => count($allDoctors),
+            'catalog'      => $front->getMedSpecialtyCatalog(),
+            'governorates' => AuthController::ALLOWED_GOVERNORATES,
+            'isLogged'     => $auth->isAuthenticated(),
+        ], 'layout');
+        break;
+
     case 'login':
         if ($auth->isAuthenticated()) {
             $dest = 'index.php?action=' . $homeForRole((string) ($_SESSION['role'] ?? 'user'));
@@ -263,20 +278,31 @@ switch ($action) {
         $spec = trim((string) ($_GET['specialty'] ?? ''));
         $gov = trim((string) ($_GET['governorate'] ?? ''));
         $q = trim((string) ($_GET['q'] ?? ''));
+        $uid = (int) $_SESSION['user_id'];
+        $userAppointments = $front->getUserAppointments($uid, (string) ($_SESSION['role'] ?? 'user'));
+        $upcomingCount = 0;
+        foreach ($userAppointments as $a) {
+            if ($a->getStatus() !== 'cancelled' && $a->getAppointmentDate() >= date('Y-m-d')) {
+                $upcomingCount++;
+            }
+        }
 
         $front->render('directory', [
-            'pageTitle'    => 'Annuaire Médecins Med.tn & RDV — Rendezvouya',
-            'currentPage'  => 'directory',
-            'csrfToken'    => $csrfToken,
-            'cartCount'    => $cartCount,
-            'doctors'      => $front->getDoctors($spec, $gov, $q),
-            'catalog'      => $front->getMedSpecialtyCatalog(),
-            'filterSpec'   => $spec,
-            'filterGov'    => $gov,
-            'filterQuery'  => $q,
-            'governorates' => AuthController::ALLOWED_GOVERNORATES,
-            'flashSuccess' => $flashSuccess,
-            'errors'       => $flashErrors,
+            'pageTitle'     => 'Annuaire Médecins Med.tn & RDV — Rendezvouya',
+            'currentPage'   => 'directory',
+            'csrfToken'     => $csrfToken,
+            'cartCount'     => $cartCount,
+            'doctors'       => $front->getDoctors($spec, $gov, $q),
+            'catalog'       => $front->getMedSpecialtyCatalog(),
+            'filterSpec'    => $spec,
+            'filterGov'     => $gov,
+            'filterQuery'   => $q,
+            'governorates'  => AuthController::ALLOWED_GOVERNORATES,
+            'upcomingCount' => $upcomingCount,
+            'userName'      => (string) ($_SESSION['full_name'] ?? ($_SESSION['username'] ?? '')),
+            'userRole'      => (string) ($_SESSION['role'] ?? 'user'),
+            'flashSuccess'  => $flashSuccess,
+            'errors'        => $flashErrors,
         ], 'layout');
         break;
 
