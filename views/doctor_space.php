@@ -18,12 +18,15 @@ foreach ($appointments as $a) {
     <div>
         <h1>Mon Agenda Médecin</h1>
         <p>
-            <?= $e($doctor->getFullName()) ?> &bull;
+            <?= $e($doctor->getDisplayName()) ?> &bull;
             <strong><?= $e($doctor->getSpecialty() ?: 'Médecine Générale') ?></strong> &bull;
             <?= $e($doctor->getGovernorate()) ?> (<?= number_format($doctor->getConsultationFee(), 0) ?> TND)
         </p>
     </div>
-    <a href="index.php?action=offers" class="btn btn-outline">Voir les offres cliniques</a>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <a href="index.php?action=profile" class="btn btn-primary">Modifier mon profil (Dr./Pr.)</a>
+        <a href="index.php?action=offers" class="btn btn-outline">Voir les offres cliniques</a>
+    </div>
 </div>
 
 <?php if ($flashSuccess !== ''): ?>

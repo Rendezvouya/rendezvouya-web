@@ -35,11 +35,11 @@ class AdminController extends Controller
         $users = $this->auth->getAllUsers($search, $roleFilter);
 
         $rdvRows = $this->db->query(
-            'SELECT a.*, p.full_name AS patient_name, d.full_name AS doctor_name, d.specialty AS doctor_specialty, d.governorate AS doctor_governorate
+            "SELECT a.*, p.full_name AS patient_name, TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name, d.specialty AS doctor_specialty, d.governorate AS doctor_governorate
              FROM appointments a
              JOIN users p ON a.patient_id = p.id
              JOIN users d ON a.doctor_id = d.id
-             ORDER BY a.id DESC LIMIT 20'
+             ORDER BY a.id DESC LIMIT 20"
         )->fetchAll();
         $appointments = array_map(static fn (array $r): AppointmentModel => AppointmentModel::fromArray($r), $rdvRows);
 

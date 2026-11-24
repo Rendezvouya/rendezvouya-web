@@ -194,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 setVal('edit_full_name', btn.dataset.fullname);
                 setVal('edit_email', btn.dataset.email);
                 setVal('edit_role', btn.dataset.role);
+                setVal('edit_doctor_title', btn.dataset.doctortitle || 'Dr.');
                 setVal('edit_phone', btn.dataset.phone);
                 setVal('edit_governorate', btn.dataset.governorate);
                 setVal('edit_specialty', btn.dataset.specialty);
@@ -212,5 +213,60 @@ document.addEventListener('DOMContentLoaded', () => {
                 editPanel.classList.add('is-hidden');
             });
         }
+    }
+
+    // Inscription : affichage dynamique des champs Médecin (Dr./Pr., spécialité, tarif)
+    const regRole = document.getElementById('reg_role');
+    const regDoctorFields = document.getElementById('register-doctor-fields');
+    if (regRole && regDoctorFields) {
+        const regTitle = document.getElementById('reg_doctor_title');
+        const regSpec = document.getElementById('reg_specialty');
+        const regFee = document.getElementById('reg_fee');
+        const regFullNameLabel = document.getElementById('reg_fullname_label');
+        const regFullNameInput = document.getElementById('reg_fullname');
+
+        const toggleRoleFields = () => {
+            const role = regRole.value;
+            const isDoctor = role === 'doctor';
+            regDoctorFields.classList.toggle('is-hidden', !isDoctor);
+            if (regTitle) {
+                regTitle.disabled = !isDoctor;
+                regTitle.required = isDoctor;
+            }
+            if (regSpec) {
+                regSpec.disabled = !isDoctor;
+                regSpec.required = isDoctor;
+            }
+            if (regFee) {
+                regFee.disabled = !isDoctor;
+            }
+            if (regFullNameLabel && regFullNameInput) {
+                if (role === 'clinic') {
+                    regFullNameLabel.textContent = 'Nom de la clinique *';
+                    regFullNameInput.placeholder = 'ex: Clinique Internationale Carthage';
+                } else if (isDoctor) {
+                    regFullNameLabel.textContent = 'Nom et prénom (sans Dr./Pr.) *';
+                    regFullNameInput.placeholder = 'ex: Amira Khelifi';
+                } else {
+                    regFullNameLabel.textContent = 'Nom complet *';
+                    regFullNameInput.placeholder = 'ex: Youssef Ben Ali';
+                }
+            }
+        };
+
+        regRole.addEventListener('change', toggleRoleFields);
+        toggleRoleFields();
+    }
+
+    // Connexion : pré-remplir l'email dans "Mot de passe oublié ?"
+    const forgotLink = document.getElementById('forgot-password-link');
+    const loginEmail = document.getElementById('login_email');
+    if (forgotLink && loginEmail) {
+        forgotLink.addEventListener('click', () => {
+            const val = loginEmail.value.trim();
+            forgotLink.href = val
+                ? 'index.php?action=forgot_password&email=' + encodeURIComponent(val)
+                : 'index.php?action=forgot_password';
+        });
     }
 });

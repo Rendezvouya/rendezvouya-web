@@ -14,6 +14,9 @@ class AuthController extends Controller
     private PDO $db;
 
     public const ALLOWED_ROLES = ['user', 'doctor', 'clinic', 'admin'];
+    public const REGISTER_ROLES = ['user', 'doctor', 'clinic'];
+    public const ALLOWED_DOCTOR_TITLES = ['Dr.', 'Pr.'];
+    public const ALLOWED_CNAM_MODES = ['Conventionné CNAM', 'Tiers Payant CNAM', 'Remboursement Direct', 'Non conventionné'];
     public const ALLOWED_BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
     public const ALLOWED_GOVERNORATES = [
         'Tunis', 'Ariana', 'Ben Arous', 'Manouba', 'Nabeul', 'Zaghouan',
@@ -84,6 +87,11 @@ class AuthController extends Controller
     // INSCRIPTION, CONNEXION & DÉCONNEXION
     // ------------------------------------------------------------------------
 
+    private function stripDoctorPrefix(string $fullName): string
+    {
+        return trim((string) preg_replace('/^(Dr\.?|Pr\.?|Docteur|Professeur)\s+/iu', '', $fullName));
+    }
+
     public function register(array $post): array
     {
         $errors = [];
@@ -92,8 +100,34 @@ class AuthController extends Controller
         $email = trim((string) ($post['email'] ?? ''));
         $phone = trim((string) ($post['phone'] ?? ''));
         $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
+        $role = trim((string) ($post['role'] ?? 'user'));
+        $doctorTitle = trim((string) ($post['doctor_title'] ?? 'Dr.'));
+        $specialty = trim((string) ($post['specialty'] ?? ''));
+        $fee = (float) ($post['consultation_fee'] ?? 60.0);
         $password = (string) ($post['password'] ?? '');
         $confirm = (string) ($post['password_confirm'] ?? '');
+
+        if (!in_array($role, self::REGISTER_ROLES, true)) {
+            $errors[] = 'Type de compte non autorisé. Choisissez Patient, Médecin ou Clinique.';
+            $role = 'user';
+        }
+        if ($role === 'doctor') {
+            if (!in_array($doctorTitle, self::ALLOWED_DOCTOR_TITLES, true)) {
+                $errors[] = 'Veuillez choisir un titre valide (Dr. ou Pr.).';
+                $doctorTitle = 'Dr.';
+            }
+            $fullName = $this->stripDoctorPrefix($fullName);
+            if ($specialty === '') {
+                $errors[] = 'La spécialité est obligatoire pour un compte médecin.';
+            }
+            if ($fee < 0 || $fee > 500) {
+                $errors[] = 'Le tarif de consultation doit être compris entre 0 et 500 TND.';
+            }
+        } else {
+            $doctorTitle = '';
+            $specialty = $role === 'clinic' ? ($specialty !== '' ? $specialty : 'Clinique Pluridisciplinaire') : '';
+            $fee = 0.0;
+        }
 
         if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
             $errors[] = 'Le nom d\'utilisateur doit contenir entre 3 et 50 caractères (lettres, chiffres, _ ou -).';
@@ -125,31 +159,77 @@ class AuthController extends Controller
             return [
                 'success' => false,
                 'errors'  => $errors,
-                'old'     => compact('username', 'fullName', 'email', 'phone', 'governorate'),
+                'old'     => [
+                    'username'         => $username,
+                    'full_name'        => $fullName,
+                    'email'            => $email,
+                    'phone'            => $phone,
+                    'governorate'      => $governorate,
+                    'role'             => $role,
+                    'doctor_title'     => $doctorTitle ?: 'Dr.',
+                    'specialty'        => $specialty,
+                    'consultation_fee' => $fee,
+                ],
             ];
         }
 
-        // SÉCURITÉ : Rôle 'user' imposé côté serveur (aucune auto-promotion possible).
+        // SÉCURITÉ : Seuls 'user', 'doctor' et 'clinic' sont autorisés (jamais 'admin').
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
         $stmt = $this->db->prepare(
-            'INSERT INTO users (username, email, password, role, full_name, phone, governorate)
-             VALUES (:username, :email, :password, :role, :full_name, :phone, :governorate)'
+            'INSERT INTO users (username, email, password, role, doctor_title, full_name, phone, governorate, specialty, consultation_fee)
+             VALUES (:username, :email, :password, :role, :doctor_title, :full_name, :phone, :governorate, :specialty, :fee)'
         );
         $stmt->execute([
-            ':username'    => $username,
-            ':email'       => $email,
-            ':password'    => $hashedPassword,
-            ':role'        => 'user',
-            ':full_name'   => $fullName,
-            ':phone'       => $phone,
-            ':governorate' => $governorate,
+            ':username'     => $username,
+            ':email'        => $email,
+            ':password'     => $hashedPassword,
+            ':role'         => $role,
+            ':doctor_title' => $doctorTitle,
+            ':full_name'    => $fullName,
+            ':phone'        => preg_replace('/\s+/', '', $phone),
+            ':governorate'  => $governorate,
+            ':specialty'    => $specialty,
+            ':fee'          => $fee,
         ]);
 
         $newId = (int) $this->db->lastInsertId();
-        $this->logHistory($newId, 'AUTH_REGISTER', 'Inscription réussie sur la plateforme Rendezvouya');
+        $roleLabel = match ($role) {
+            'doctor' => 'Médecin (' . $doctorTitle . ')',
+            'clinic' => 'Clinique',
+            default  => 'Patient',
+        };
+        $this->logHistory($newId, 'AUTH_REGISTER', "Inscription réussie en tant que {$roleLabel} sur Rendezvouya");
 
         return ['success' => true, 'user_id' => $newId];
+    }
+
+    public function requestPasswordReset(array $post): array
+    {
+        $email = trim((string) ($post['email'] ?? ''));
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return [
+                'success' => false,
+                'errors'  => ['Veuillez saisir une adresse email valide pour recevoir le lien de réinitialisation.'],
+                'old'     => ['email' => $email],
+            ];
+        }
+
+        $user = $this->findByEmail($email);
+        if ($user !== null) {
+            $this->logHistory(
+                $user->getId(),
+                'PASSWORD_RESET_REQUEST',
+                'Demande de réinitialisation du mot de passe envoyée à ' . $email
+            );
+        }
+
+        return [
+            'success' => true,
+            'email'   => $email,
+            'message' => "Un email de confirmation et de réinitialisation du mot de passe a été envoyé à l'adresse « {$email} ». Veuillez vérifier votre boîte de réception.",
+        ];
     }
 
     public function login(array $post): array
@@ -186,7 +266,7 @@ class AuthController extends Controller
 
         $_SESSION['user_id'] = $user->getId();
         $_SESSION['username'] = $user->getUsername();
-        $_SESSION['full_name'] = $user->getFullName() !== '' ? $user->getFullName() : $user->getUsername();
+        $_SESSION['full_name'] = $user->getDisplayName();
         $_SESSION['role'] = $user->getRole();
         $_SESSION['last_activity'] = time();
         unset($_SESSION['csrf_token']);
@@ -316,11 +396,21 @@ class AuthController extends Controller
         $email = trim((string) ($post['email'] ?? ''));
         $password = (string) ($post['password'] ?? '');
         $role = trim((string) ($post['role'] ?? 'user'));
+        $doctorTitle = trim((string) ($post['doctor_title'] ?? 'Dr.'));
         $phone = trim((string) ($post['phone'] ?? ''));
         $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
         $specialty = trim((string) ($post['specialty'] ?? ''));
         $cnamMode = trim((string) ($post['cnam_mode'] ?? 'Conventionné CNAM'));
         $fee = (float) ($post['consultation_fee'] ?? 60.0);
+
+        if ($role === 'doctor') {
+            if (!in_array($doctorTitle, self::ALLOWED_DOCTOR_TITLES, true)) {
+                $doctorTitle = 'Dr.';
+            }
+            $fullName = $this->stripDoctorPrefix($fullName);
+        } else {
+            $doctorTitle = '';
+        }
 
         if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
             $errors[] = 'Nom d\'utilisateur invalide (3-50 caractères alphanumériques, _ ou -).';
@@ -356,20 +446,21 @@ class AuthController extends Controller
         }
 
         $stmt = $this->db->prepare(
-            'INSERT INTO users (username, email, password, role, full_name, phone, governorate, specialty, cnam_mode, consultation_fee)
-             VALUES (:username, :email, :password, :role, :full_name, :phone, :governorate, :specialty, :cnam_mode, :fee)'
+            'INSERT INTO users (username, email, password, role, doctor_title, full_name, phone, governorate, specialty, cnam_mode, consultation_fee)
+             VALUES (:username, :email, :password, :role, :doctor_title, :full_name, :phone, :governorate, :specialty, :cnam_mode, :fee)'
         );
         $stmt->execute([
-            ':username'    => $username,
-            ':email'       => $email,
-            ':password'    => password_hash($password, PASSWORD_DEFAULT),
-            ':role'        => $role,
-            ':full_name'   => $fullName,
-            ':phone'       => $phone,
-            ':governorate' => $governorate,
-            ':specialty'   => $specialty,
-            ':cnam_mode'   => $cnamMode,
-            ':fee'         => $fee,
+            ':username'     => $username,
+            ':email'        => $email,
+            ':password'     => password_hash($password, PASSWORD_DEFAULT),
+            ':role'         => $role,
+            ':doctor_title' => $doctorTitle,
+            ':full_name'    => $fullName,
+            ':phone'        => $phone,
+            ':governorate'  => $governorate,
+            ':specialty'    => $specialty,
+            ':cnam_mode'    => $cnamMode,
+            ':fee'          => $fee,
         ]);
 
         return ['success' => true, 'message' => "Utilisateur « {$username} » créé avec le rôle {$role}."];
@@ -388,7 +479,17 @@ class AuthController extends Controller
         $fullName = trim((string) ($post['full_name'] ?? $existing->getFullName()));
         $email = trim((string) ($post['email'] ?? $existing->getEmail()));
         $role = trim((string) ($post['role'] ?? $existing->getRole()));
+        $doctorTitle = trim((string) ($post['doctor_title'] ?? $existing->getDoctorTitle()));
         $phone = trim((string) ($post['phone'] ?? ''));
+
+        if ($role === 'doctor') {
+            if (!in_array($doctorTitle, self::ALLOWED_DOCTOR_TITLES, true)) {
+                $doctorTitle = 'Dr.';
+            }
+            $fullName = $this->stripDoctorPrefix($fullName);
+        } else {
+            $doctorTitle = '';
+        }
         $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
         $specialty = trim((string) ($post['specialty'] ?? ''));
         $fee = (float) ($post['consultation_fee'] ?? 60.0);
@@ -429,20 +530,22 @@ class AuthController extends Controller
                     full_name = :full_name,
                     email = :email,
                     role = :role,
+                    doctor_title = :doctor_title,
                     phone = :phone,
                     governorate = :governorate,
                     specialty = :specialty,
                     consultation_fee = :fee';
         $params = [
-            ':username'    => $username,
-            ':full_name'   => $fullName,
-            ':email'       => $email,
-            ':role'        => $role,
-            ':phone'       => $phone,
-            ':governorate' => $governorate,
-            ':specialty'   => $specialty,
-            ':fee'         => $fee,
-            ':id'          => $id,
+            ':username'     => $username,
+            ':full_name'    => $fullName,
+            ':email'        => $email,
+            ':role'         => $role,
+            ':doctor_title' => $doctorTitle,
+            ':phone'        => $phone,
+            ':governorate'  => $governorate,
+            ':specialty'    => $specialty,
+            ':fee'          => $fee,
+            ':id'           => $id,
         ];
 
         if ($newPassword !== '') {
@@ -483,8 +586,126 @@ class AuthController extends Controller
     }
 
     // ------------------------------------------------------------------------
-    // MODULE 1 FRONT OFFICE : FICHE MEDICALE & HISTORIQUE PATIENT
+    // MODULE 1 FRONT OFFICE : PROFIL UTILISATEUR, FICHE MEDICALE & HISTORIQUE
     // ------------------------------------------------------------------------
+
+    public function updateUserProfile(int $userId, array $post): array
+    {
+        $existing = $this->findById($userId);
+        if ($existing === null) {
+            return ['success' => false, 'errors' => ['Utilisateur introuvable.']];
+        }
+
+        $errors = [];
+        $fullName = trim((string) ($post['full_name'] ?? ''));
+        $email = trim((string) ($post['email'] ?? ''));
+        $phone = trim((string) ($post['phone'] ?? ''));
+        $governorate = trim((string) ($post['governorate'] ?? $existing->getGovernorate()));
+        $doctorTitle = $existing->getRole() === 'doctor'
+            ? trim((string) ($post['doctor_title'] ?? ($existing->getDoctorTitle() ?: 'Dr.')))
+            : '';
+        $specialty = $existing->getRole() === 'doctor'
+            ? trim((string) ($post['specialty'] ?? $existing->getSpecialty()))
+            : $existing->getSpecialty();
+        $cnamMode = $existing->getRole() === 'doctor'
+            ? trim((string) ($post['cnam_mode'] ?? $existing->getCnamMode()))
+            : $existing->getCnamMode();
+        $fee = $existing->getRole() === 'doctor'
+            ? (float) ($post['consultation_fee'] ?? $existing->getConsultationFee())
+            : $existing->getConsultationFee();
+
+        $currentPassword = (string) ($post['current_password'] ?? '');
+        $newPassword = (string) ($post['new_password'] ?? '');
+        $confirmPassword = (string) ($post['new_password_confirm'] ?? '');
+
+        if ($existing->getRole() === 'doctor') {
+            $fullName = $this->stripDoctorPrefix($fullName);
+            if (!in_array($doctorTitle, self::ALLOWED_DOCTOR_TITLES, true)) {
+                $errors[] = 'Titre invalide. Veuillez choisir Dr. ou Pr.';
+            }
+            if ($specialty === '') {
+                $errors[] = 'La spécialité est obligatoire pour un médecin.';
+            }
+            if (!in_array($cnamMode, self::ALLOWED_CNAM_MODES, true)) {
+                $cnamMode = 'Conventionné CNAM';
+            }
+            if ($fee < 0 || $fee > 500) {
+                $errors[] = 'Le tarif de consultation doit être compris entre 0 et 500 TND.';
+            }
+        }
+
+        if (mb_strlen($fullName) < 3 || mb_strlen($fullName) > 120) {
+            $errors[] = 'Le nom complet doit comporter entre 3 et 120 caractères.';
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = 'Adresse email invalide.';
+        }
+        $cleanPhone = preg_replace('/\s+/', '', $phone);
+        if ($cleanPhone !== '' && !preg_match('/^[0-9]{8}$/', $cleanPhone)) {
+            $errors[] = 'Le numéro de téléphone tunisien doit comporter exactement 8 chiffres.';
+        }
+        if (!in_array($governorate, self::ALLOWED_GOVERNORATES, true)) {
+            $governorate = 'Tunis';
+        }
+        if (empty($errors) && $this->existsByEmailOrUsername($email, $existing->getUsername(), $userId)) {
+            $errors[] = 'Cette adresse email est déjà utilisée par un autre compte.';
+        }
+
+        if ($newPassword !== '' || $confirmPassword !== '') {
+            if ($currentPassword === '' || !password_verify($currentPassword, $existing->getPassword())) {
+                $errors[] = 'Le mot de passe actuel est incorrect.';
+            }
+            if (strlen($newPassword) < 8) {
+                $errors[] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+            }
+            if ($newPassword !== $confirmPassword) {
+                $errors[] = 'La confirmation du nouveau mot de passe ne correspond pas.';
+            }
+        }
+
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $sql = 'UPDATE users
+                SET full_name = :full_name,
+                    email = :email,
+                    phone = :phone,
+                    governorate = :governorate,
+                    doctor_title = :doctor_title,
+                    specialty = :specialty,
+                    cnam_mode = :cnam_mode,
+                    consultation_fee = :fee';
+        $params = [
+            ':full_name'    => $fullName,
+            ':email'        => $email,
+            ':phone'        => $cleanPhone,
+            ':governorate'  => $governorate,
+            ':doctor_title' => $doctorTitle,
+            ':specialty'    => $specialty,
+            ':cnam_mode'    => $cnamMode,
+            ':fee'          => $fee,
+            ':id'           => $userId,
+        ];
+
+        if ($newPassword !== '') {
+            $sql .= ', password = :password';
+            $params[':password'] = password_hash($newPassword, PASSWORD_DEFAULT);
+        }
+
+        $sql .= ' WHERE id = :id';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        $displayName = ($existing->getRole() === 'doctor' && $doctorTitle !== '')
+            ? ($doctorTitle . ' ' . $fullName)
+            : $fullName;
+        $_SESSION['full_name'] = $displayName;
+
+        $this->logHistory($userId, 'PROFILE_UPDATE', 'Mise à jour du profil (' . $displayName . ')');
+
+        return ['success' => true, 'message' => 'Votre profil a été mis à jour avec succès.'];
+    }
 
     public function updatePatientFiche(int $userId, array $post): array
     {

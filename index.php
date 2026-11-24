@@ -110,18 +110,49 @@ switch ($action) {
             $old = $res['old'] ?? [];
         }
         $auth->render('login', [
-            'pageTitle'   => 'Connexion — Rendezvouya MVC',
-            'currentPage' => 'login',
-            'csrfToken'   => $csrfToken,
-            'cartCount'   => $cartCount,
-            'errors'      => $errors,
-            'old'         => $old,
+            'pageTitle'    => 'Connexion — Rendezvouya MVC',
+            'currentPage'  => 'login',
+            'csrfToken'    => $csrfToken,
+            'cartCount'    => $cartCount,
+            'errors'       => $errors,
+            'old'          => $old,
+            'flashSuccess' => $flashSuccess,
+        ], 'layout');
+        break;
+
+    case 'forgot_password':
+        if ($auth->isAuthenticated()) {
+            $dest = 'index.php?action=' . $homeForRole((string) ($_SESSION['role'] ?? 'user'));
+            header('Location: ' . $dest);
+            exit;
+        }
+        $errors = [];
+        $old = ['email' => trim((string) ($_GET['email'] ?? ''))];
+        $resetMessage = '';
+        if ($method === 'POST') {
+            $res = $auth->requestPasswordReset($_POST);
+            if (!empty($res['success'])) {
+                $resetMessage = (string) ($res['message'] ?? '');
+                $old = ['email' => (string) ($res['email'] ?? '')];
+            } else {
+                $errors = $res['errors'] ?? [];
+                $old = $res['old'] ?? [];
+            }
+        }
+        $auth->render('forgot_password', [
+            'pageTitle'    => 'Mot de passe oublié — Rendezvouya MVC',
+            'currentPage'  => 'login',
+            'csrfToken'    => $csrfToken,
+            'cartCount'    => $cartCount,
+            'errors'       => $errors,
+            'old'          => $old,
+            'resetMessage' => $resetMessage,
         ], 'layout');
         break;
 
     case 'register':
         if ($auth->isAuthenticated()) {
-            header('Location: index.php?action=directory');
+            header('Location: index.php?action=' . $homeForRole((string) ($_SESSION['role'] ?? 'user')));
             exit;
         }
         $errors = [];
@@ -143,7 +174,42 @@ switch ($action) {
             'errors'       => $errors,
             'old'          => $old,
             'governorates' => AuthController::ALLOWED_GOVERNORATES,
+            'specialties'  => array_keys($front->getMedSpecialtyCatalog()),
+            'doctorTitles' => AuthController::ALLOWED_DOCTOR_TITLES,
         ], 'layout');
+        break;
+
+    case 'profile':
+        $auth->requireAuth();
+        $uid = (int) $_SESSION['user_id'];
+        $user = $auth->findById($uid);
+        if ($user === null) {
+            $auth->logout();
+            header('Location: index.php?action=login');
+            exit;
+        }
+        $front->render('profile', [
+            'pageTitle'    => 'Mon Profil — Rendezvouya',
+            'currentPage'  => 'profile',
+            'csrfToken'    => $csrfToken,
+            'cartCount'    => $cartCount,
+            'user'         => $user,
+            'governorates' => AuthController::ALLOWED_GOVERNORATES,
+            'specialties'  => array_keys($front->getMedSpecialtyCatalog()),
+            'doctorTitles' => AuthController::ALLOWED_DOCTOR_TITLES,
+            'cnamModes'    => AuthController::ALLOWED_CNAM_MODES,
+            'flashSuccess' => $flashSuccess,
+            'errors'       => $flashErrors,
+        ], 'layout');
+        break;
+
+    case 'update_profile':
+        $auth->requireAuth();
+        if ($method === 'POST') {
+            $res = $auth->updateUserProfile((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=profile', $res);
+        }
+        header('Location: index.php?action=profile');
         break;
 
     case 'logout':

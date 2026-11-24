@@ -74,7 +74,7 @@ $slots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00'
             <article class="card doctor-card">
                 <div class="doctor-header">
                     <div>
-                        <h3><?= $e($doc->getFullName()) ?></h3>
+                        <h3><?= $e($doc->getDisplayName()) ?></h3>
                         <div class="doctor-meta">
                             <span class="badge badge-info"><?= $e($spec) ?></span>
                             <span class="badge"><?= $e($doc->getGovernorate()) ?></span>

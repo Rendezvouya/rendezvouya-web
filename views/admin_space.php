@@ -104,6 +104,13 @@ $flashSuccess = $flashSuccess ?? '';
                 </select>
             </div>
             <div class="form-group">
+                <label>Titre (si Médecin)</label>
+                <select name="doctor_title">
+                    <option value="Dr.">Dr. (Docteur)</option>
+                    <option value="Pr.">Pr. (Professeur)</option>
+                </select>
+            </div>
+            <div class="form-group">
                 <label>Spécialité (si Médecin)</label>
                 <input type="text" name="specialty" placeholder="Cardiologie, Pédiatrie...">
             </div>
@@ -157,6 +164,13 @@ $flashSuccess = $flashSuccess ?? '';
                     <option value="doctor">Médecin (doctor)</option>
                     <option value="clinic">Clinique (clinic)</option>
                     <option value="admin">Admin (admin)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Titre (si Médecin)</label>
+                <select id="edit_doctor_title" name="doctor_title">
+                    <option value="Dr.">Dr. (Docteur)</option>
+                    <option value="Pr.">Pr. (Professeur)</option>
                 </select>
             </div>
             <div class="form-group">
@@ -225,7 +239,7 @@ $flashSuccess = $flashSuccess ?? '';
                         <tr>
                             <td data-label="ID">#<?= $u->getId() ?></td>
                             <th scope="row">
-                                <?= $e($u->getFullName() ?: $u->getUsername()) ?><br>
+                                <?= $e($u->getDisplayName()) ?><br>
                                 <small class="muted">@<?= $e($u->getUsername()) ?></small>
                             </th>
                             <td data-label="Contact"><?= $e($u->getEmail()) ?><br><small class="muted"><?= $e($u->getPhone() ?: '—') ?></small></td>
@@ -244,6 +258,7 @@ $flashSuccess = $flashSuccess ?? '';
                                         data-fullname="<?= $e($u->getFullName()) ?>"
                                         data-email="<?= $e($u->getEmail()) ?>"
                                         data-role="<?= $e($u->getRole()) ?>"
+                                        data-doctortitle="<?= $e($u->getDoctorTitle() ?: 'Dr.') ?>"
                                         data-phone="<?= $e($u->getPhone()) ?>"
                                         data-governorate="<?= $e($u->getGovernorate()) ?>"
                                         data-specialty="<?= $e($u->getSpecialty()) ?>"

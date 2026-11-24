@@ -121,7 +121,7 @@ $flashSuccess = $flashSuccess ?? '';
                 <tbody>
                     <?php foreach ($doctors as $doc): ?>
                         <tr>
-                            <th scope="row"><?= $e($doc->getFullName()) ?></th>
+                            <th scope="row"><?= $e($doc->getDisplayName()) ?></th>
                             <td data-label="Spécialité"><span class="badge badge-info"><?= $e($doc->getSpecialty() ?: 'Médecine Générale') ?></span></td>
                             <td data-label="Gouvernorat"><?= $e($doc->getGovernorate()) ?></td>
                             <td data-label="Contact"><?= $e($doc->getEmail()) ?><br><small class="muted"><?= $e($doc->getPhone()) ?></small></td>

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `email` VARCHAR(120) NOT NULL,
   `password` VARCHAR(255) NOT NULL,
   `role` ENUM('user', 'doctor', 'clinic', 'admin') NOT NULL DEFAULT 'user',
+  `doctor_title` ENUM('', 'Dr.', 'Pr.') NOT NULL DEFAULT '',
   `full_name` VARCHAR(120) NOT NULL DEFAULT '',
   `phone` VARCHAR(20) NOT NULL DEFAULT '',
   `governorate` VARCHAR(60) NOT NULL DEFAULT 'Tunis',
@@ -180,16 +181,16 @@ CREATE TABLE IF NOT EXISTS `ai_consultations` (
 -- ----------------------------------------------------------------------------
 -- DONNEES DE DEMONSTRATION (Mot de passe bcrypt pour tous les comptes demo : "password")
 -- ----------------------------------------------------------------------------
-INSERT INTO `users` (`id`, `username`, `email`, `password`, `role`, `full_name`, `phone`, `governorate`, `specialty`, `cnam_mode`, `consultation_fee`, `blood_group`, `allergies`, `chronic_conditions`) VALUES
-(1, 'admin_esprit', 'admin@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin', 'Administrateur Rendezvouya', '71000100', 'Tunis', '', 'Système Central', 0.00, 'O+', 'Aucune', 'Aucune'),
-(2, 'patient_youssef', 'patient@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'user', 'Youssef Ben Ali', '22345678', 'Tunis', '', 'Carnet Jaune CNAM', 0.00, 'A+', 'Pénicilline', 'Asthme léger'),
-(3, 'clinique_carthage', 'clinique@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'clinic', 'Clinique Internationale Carthage', '71888999', 'Tunis', 'Clinique Pluridisciplinaire', 'Conventionné CNAM', 0.00, '', '', ''),
-(4, 'dr_amira_khelifi', 'amira.khelifi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr. Amira Khelifi', '71234567', 'Tunis', 'Cardiologie', 'Conventionné CNAM', 90.00, 'O+', '', ''),
-(5, 'dr_karim_trabelsi', 'karim.trabelsi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr. Karim Trabelsi', '74567890', 'Sfax', 'Dermatologie', 'Tiers Payant CNAM', 70.00, 'B+', '', ''),
-(6, 'dr_salma_gharbi', 'salma.gharbi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr. Salma Gharbi', '73445566', 'Sousse', 'Pédiatrie', 'Conventionné CNAM', 65.00, 'A-', '', ''),
-(7, 'dr_mehdi_bouazizi', 'mehdi.bouazizi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr. Mehdi Bouazizi', '71654321', 'Ariana', 'Ophtalmologie', 'Conventionné CNAM', 80.00, 'O+', '', ''),
-(8, 'dr_ines_mansouri', 'ines.mansouri@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr. Ines Mansouri', '73901234', 'Monastir', 'ORL', 'Conventionné CNAM', 75.00, 'AB+', '', ''),
-(9, 'dr_houssem_jaziri', 'houssem.jaziri@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr. Houssem Jaziri', '71987654', 'Tunis', 'Médecine Générale', 'Conventionné CNAM', 50.00, 'A+', '', '');
+INSERT INTO `users` (`id`, `username`, `email`, `password`, `role`, `doctor_title`, `full_name`, `phone`, `governorate`, `specialty`, `cnam_mode`, `consultation_fee`, `blood_group`, `allergies`, `chronic_conditions`) VALUES
+(1, 'admin_esprit', 'admin@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin', '', 'Administrateur Rendezvouya', '71000100', 'Tunis', '', 'Système Central', 0.00, 'O+', 'Aucune', 'Aucune'),
+(2, 'patient_youssef', 'patient@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'user', '', 'Youssef Ben Ali', '22345678', 'Tunis', '', 'Carnet Jaune CNAM', 0.00, 'A+', 'Pénicilline', 'Asthme léger'),
+(3, 'clinique_carthage', 'clinique@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'clinic', '', 'Clinique Internationale Carthage', '71888999', 'Tunis', 'Clinique Pluridisciplinaire', 'Conventionné CNAM', 0.00, '', '', ''),
+(4, 'dr_amira_khelifi', 'amira.khelifi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Pr.', 'Amira Khelifi', '71234567', 'Tunis', 'Cardiologie', 'Conventionné CNAM', 90.00, 'O+', '', ''),
+(5, 'dr_karim_trabelsi', 'karim.trabelsi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr.', 'Karim Trabelsi', '74567890', 'Sfax', 'Dermatologie', 'Tiers Payant CNAM', 70.00, 'B+', '', ''),
+(6, 'dr_salma_gharbi', 'salma.gharbi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr.', 'Salma Gharbi', '73445566', 'Sousse', 'Pédiatrie', 'Conventionné CNAM', 65.00, 'A-', '', ''),
+(7, 'dr_mehdi_bouazizi', 'mehdi.bouazizi@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Pr.', 'Mehdi Bouazizi', '71654321', 'Ariana', 'Ophtalmologie', 'Conventionné CNAM', 80.00, 'O+', '', ''),
+(8, 'dr_ines_mansouri', 'ines.mansouri@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr.', 'Ines Mansouri', '73901234', 'Monastir', 'ORL', 'Conventionné CNAM', 75.00, 'AB+', '', ''),
+(9, 'dr_houssem_jaziri', 'houssem.jaziri@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'doctor', 'Dr.', 'Houssem Jaziri', '71987654', 'Tunis', 'Médecine Générale', 'Conventionné CNAM', 50.00, 'A+', '', '');
 
 INSERT INTO `user_history` (`user_id`, `action_type`, `description`) VALUES
 (2, 'AUTH_REGISTER', 'Création du dossier patient Rendezvouya'),

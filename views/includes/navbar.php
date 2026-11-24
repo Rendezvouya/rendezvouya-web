@@ -79,6 +79,10 @@ $homeAction = match ($displayRole) {
                     </a>
                 <?php endif; ?>
 
+                <a href="index.php?action=profile" class="nav-link <?= navActive('profile', $currentPage) ?>" <?= $currentPage === 'profile' ? 'aria-current="page"' : '' ?>>
+                    <i class="fa-solid fa-user-pen" aria-hidden="true"></i> Mon Profil
+                </a>
+
                 <?php if ($displayRole === 'admin'): ?>
                     <a href="index.php?action=admin_space" class="nav-link">
                         <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Back Office
@@ -96,10 +100,10 @@ $homeAction = match ($displayRole) {
 
         <?php if ($isLogged): ?>
             <div class="nav-user-actions">
-                <div class="user-badge">
+                <a href="index.php?action=profile" class="user-badge" title="Modifier mon profil" style="text-decoration:none;color:inherit;">
                     <span class="user-name"><?= $displayName ?></span>
                     <span class="role-badge"><?= strtoupper($displayRole) ?></span>
-                </div>
+                </a>
                 <form method="POST" action="index.php?action=logout" class="inline-form">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                     <button type="submit" class="btn btn-outline-danger btn-sm">Déconnexion</button>

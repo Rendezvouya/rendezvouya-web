@@ -2,6 +2,7 @@
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
 $errors = $errors ?? [];
 $old = $old ?? [];
+$flashSuccess = $flashSuccess ?? '';
 $registered = isset($_GET['registered']);
 $timeout = isset($_GET['timeout']);
 $loggedOut = isset($_GET['logout']);
@@ -14,6 +15,9 @@ $loggedOut = isset($_GET['logout']);
             <p>Accédez à votre espace santé Rendezvouya.</p>
         </div>
 
+        <?php if ($flashSuccess !== ''): ?>
+            <div class="alert alert-success"><?= $e($flashSuccess) ?></div>
+        <?php endif; ?>
         <?php if ($registered): ?>
             <div class="alert alert-success">Compte créé avec succès. Vous pouvez vous connecter.</div>
         <?php endif; ?>
@@ -51,7 +55,10 @@ $loggedOut = isset($_GET['logout']);
             </div>
 
             <div class="form-group">
-                <label for="login_password">Mot de passe *</label>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                    <label for="login_password" style="margin:0;">Mot de passe *</label>
+                    <a href="index.php?action=forgot_password" id="forgot-password-link" style="font-size:0.85rem;font-weight:500;">Mot de passe oublié ?</a>
+                </div>
                 <input
                     type="password"
                     id="login_password"
@@ -68,7 +75,7 @@ $loggedOut = isset($_GET['logout']);
         </form>
 
         <div class="auth-footer">
-            Pas encore de compte ? <a href="index.php?action=register">Créer un compte patient</a>
+            Pas encore de compte ? <a href="index.php?action=register">Créer un compte</a>
         </div>
 
         <div class="demo-box">
@@ -76,7 +83,8 @@ $loggedOut = isset($_GET['logout']);
             <ul>
                 <li><strong>Admin :</strong> <code>admin@rendezvouya.tn</code></li>
                 <li><strong>Patient :</strong> <code>patient@rendezvouya.tn</code></li>
-                <li><strong>Médecin :</strong> <code>amira.khelifi@rendezvouya.tn</code></li>
+                <li><strong>Médecin (Pr.) :</strong> <code>amira.khelifi@rendezvouya.tn</code></li>
+                <li><strong>Médecin (Dr.) :</strong> <code>karim.trabelsi@rendezvouya.tn</code></li>
                 <li><strong>Clinique :</strong> <code>clinique@rendezvouya.tn</code></li>
             </ul>
         </div>

@@ -14,6 +14,7 @@ class UserModel
     private string $email = '';
     private string $password = '';
     private string $role = 'user';
+    private string $doctorTitle = '';
     private string $fullName = '';
     private string $phone = '';
     private string $governorate = 'Tunis';
@@ -73,6 +74,28 @@ class UserModel
     public function setRole(string $role): void
     {
         $this->role = $role;
+    }
+
+    public function getDoctorTitle(): string
+    {
+        return $this->doctorTitle;
+    }
+
+    public function setDoctorTitle(string $doctorTitle): void
+    {
+        $this->doctorTitle = $doctorTitle;
+    }
+
+    public function getDisplayName(): string
+    {
+        $name = trim($this->fullName);
+        if ($name === '') {
+            return $this->username;
+        }
+        if ($this->role === 'doctor' && $this->doctorTitle !== '') {
+            return $this->doctorTitle . ' ' . $name;
+        }
+        return $name;
     }
 
     public function getFullName(): string
@@ -183,6 +206,7 @@ class UserModel
         $user->setEmail((string) ($row['email'] ?? ''));
         $user->setPassword((string) ($row['password'] ?? ''));
         $user->setRole((string) ($row['role'] ?? 'user'));
+        $user->setDoctorTitle((string) ($row['doctor_title'] ?? ''));
         $user->setFullName((string) ($row['full_name'] ?? ''));
         $user->setPhone((string) ($row['phone'] ?? ''));
         $user->setGovernorate((string) ($row['governorate'] ?? 'Tunis'));

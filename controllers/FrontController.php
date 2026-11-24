@@ -67,11 +67,12 @@ class FrontController extends Controller
             $params[':governorate'] = $governorate;
         }
         if ($search !== '') {
-            $sql .= ' AND (full_name LIKE :s1 OR specialty LIKE :s2 OR governorate LIKE :s3)';
+            $sql .= ' AND (full_name LIKE :s1 OR specialty LIKE :s2 OR governorate LIKE :s3 OR doctor_title LIKE :s4)';
             $like = '%' . $search . '%';
             $params[':s1'] = $like;
             $params[':s2'] = $like;
             $params[':s3'] = $like;
+            $params[':s4'] = $like;
         }
 
         $sql .= ' ORDER BY full_name ASC';
@@ -175,10 +176,10 @@ class FrontController extends Controller
         $this->auth->logHistory(
             $patientId,
             'RDV_BOOKED',
-            'RDV confirmé le ' . $date . ' à ' . $time . ' avec ' . $doctor->getFullName()
+            'RDV confirmé le ' . $date . ' à ' . $time . ' avec ' . $doctor->getDisplayName()
         );
 
-        return ['success' => true, 'message' => 'Rendez-vous confirmé avec ' . $doctor->getFullName() . " le {$date} à {$time}."];
+        return ['success' => true, 'message' => 'Rendez-vous confirmé avec ' . $doctor->getDisplayName() . " le {$date} à {$time}."];
     }
 
     public function rescheduleAppointment(int $appointmentId, int $userId, array $post): array
@@ -246,10 +247,10 @@ class FrontController extends Controller
      */
     public function getUserAppointments(int $userId, string $role = 'user'): array
     {
-        $sql = 'SELECT a.*, p.full_name AS patient_name, d.full_name AS doctor_name, d.specialty AS doctor_specialty, d.governorate AS doctor_governorate
+        $sql = "SELECT a.*, p.full_name AS patient_name, TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name, d.specialty AS doctor_specialty, d.governorate AS doctor_governorate
                 FROM appointments a
                 JOIN users p ON a.patient_id = p.id
-                JOIN users d ON a.doctor_id = d.id';
+                JOIN users d ON a.doctor_id = d.id";
 
         if ($role === 'doctor') {
             $sql .= ' WHERE a.doctor_id = :uid';
@@ -659,7 +660,7 @@ class FrontController extends Controller
         if (empty($matchingDoctors)) {
             $matchingDoctors = $this->getDoctors();
         }
-        $recommendedDocName = !empty($matchingDoctors) ? $matchingDoctors[0]->getFullName() : 'Médecin de garde Rendezvouya';
+        $recommendedDocName = !empty($matchingDoctors) ? $matchingDoctors[0]->getDisplayName() : 'Médecin de garde Rendezvouya';
 
         $stmt = $this->db->prepare(
             'INSERT INTO ai_consultations (user_id, age_group, symptoms, recommended_specialty, recommended_doctor, urgency_badge, guidance_text)
