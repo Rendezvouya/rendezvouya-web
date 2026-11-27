@@ -13,7 +13,7 @@ class AuthController extends Controller
 {
     private PDO $db;
 
-    public const ALLOWED_ROLES = ['user', 'doctor', 'clinic', 'admin'];
+    public const ALLOWED_ROLES = ['user', 'doctor', 'secretary', 'clinic', 'admin'];
     public const REGISTER_ROLES = ['user', 'doctor', 'clinic'];
     public const ALLOWED_DOCTOR_TITLES = ['Dr.', 'Pr.'];
     public const ALLOWED_CNAM_MODES = ['Conventionné CNAM', 'Tiers Payant CNAM', 'Remboursement Direct', 'Non conventionné'];
@@ -28,6 +28,45 @@ class AuthController extends Controller
     public function __construct()
     {
         $this->db = Database::getConnexion();
+    }
+
+    /**
+     * Tarif officiel réglementé par le Conseil National de l'Ordre des Médecins (CNOM Tunisie).
+     * Le médecin ne fixe pas librement son tarif : il dépend de sa catégorie (C, CS, CNPSY, PSY).
+     */
+    public static function getRegulatedConsultationFee(string $specialty): array
+    {
+        $spec = mb_strtolower(trim($specialty), 'UTF-8');
+        if ($spec === '' || str_contains($spec, 'général') || str_contains($spec, 'general')) {
+            return [
+                'fee'      => 50.0,
+                'code'     => 'C',
+                'range'    => '40 – 55 TND',
+                'category' => 'Médecin Généraliste',
+            ];
+        }
+        if (str_contains($spec, 'psychothér') || str_contains($spec, 'psychother')) {
+            return [
+                'fee'      => 120.0,
+                'code'     => 'PSY',
+                'range'    => '80 – 120 TND',
+                'category' => 'Psychothérapeute',
+            ];
+        }
+        if (str_contains($spec, 'psych') || str_contains($spec, 'neuro')) {
+            return [
+                'fee'      => 100.0,
+                'code'     => 'CNPSY',
+                'range'    => '60 – 120 TND',
+                'category' => 'Psychiatre / Neurologue',
+            ];
+        }
+        return [
+            'fee'      => 80.0,
+            'code'     => 'CS',
+            'range'    => '55 – 80 TND',
+            'category' => 'Médecin Spécialiste',
+        ];
     }
 
     // ------------------------------------------------------------------------
@@ -120,9 +159,8 @@ class AuthController extends Controller
             if ($specialty === '') {
                 $errors[] = 'La spécialité est obligatoire pour un compte médecin.';
             }
-            if ($fee < 0 || $fee > 500) {
-                $errors[] = 'Le tarif de consultation doit être compris entre 0 et 500 TND.';
-            }
+            // Tarif automatiquement imposé selon la grille officielle CNOM Tunisie
+            $fee = self::getRegulatedConsultationFee($specialty)['fee'];
         } else {
             $doctorTitle = '';
             $specialty = $role === 'clinic' ? ($specialty !== '' ? $specialty : 'Clinique Pluridisciplinaire') : '';
@@ -408,8 +446,10 @@ class AuthController extends Controller
                 $doctorTitle = 'Dr.';
             }
             $fullName = $this->stripDoctorPrefix($fullName);
+            $fee = self::getRegulatedConsultationFee($specialty)['fee'];
         } else {
             $doctorTitle = '';
+            $fee = 0.0;
         }
 
         if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
@@ -487,12 +527,14 @@ class AuthController extends Controller
                 $doctorTitle = 'Dr.';
             }
             $fullName = $this->stripDoctorPrefix($fullName);
+            $fee = self::getRegulatedConsultationFee($specialty)['fee'];
         } else {
             $doctorTitle = '';
+            $fee = 0.0;
         }
         $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
         $specialty = trim((string) ($post['specialty'] ?? ''));
-        $fee = (float) ($post['consultation_fee'] ?? 60.0);
+        $fee = $role === 'doctor' ? self::getRegulatedConsultationFee($specialty)['fee'] : 0.0;
         $newPassword = (string) ($post['new_password'] ?? '');
 
         if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
@@ -589,7 +631,7 @@ class AuthController extends Controller
     // MODULE 1 FRONT OFFICE : PROFIL UTILISATEUR, FICHE MEDICALE & HISTORIQUE
     // ------------------------------------------------------------------------
 
-    public function updateUserProfile(int $userId, array $post): array
+    public function updateUserProfile(int $userId, array $post, array $files = []): array
     {
         $existing = $this->findById($userId);
         if ($existing === null) {
@@ -601,6 +643,13 @@ class AuthController extends Controller
         $email = trim((string) ($post['email'] ?? ''));
         $phone = trim((string) ($post['phone'] ?? ''));
         $governorate = trim((string) ($post['governorate'] ?? $existing->getGovernorate()));
+        $address = trim((string) ($post['address'] ?? $existing->getAddress()));
+        $bio = trim((string) ($post['bio'] ?? $existing->getBio()));
+        $latRaw = trim((string) ($post['latitude'] ?? ''));
+        $lngRaw = trim((string) ($post['longitude'] ?? ''));
+        $latitude = $latRaw !== '' && is_numeric($latRaw) ? (float) $latRaw : $existing->getLatitude();
+        $longitude = $lngRaw !== '' && is_numeric($lngRaw) ? (float) $lngRaw : $existing->getLongitude();
+
         $doctorTitle = $existing->getRole() === 'doctor'
             ? trim((string) ($post['doctor_title'] ?? ($existing->getDoctorTitle() ?: 'Dr.')))
             : '';
@@ -610,9 +659,10 @@ class AuthController extends Controller
         $cnamMode = $existing->getRole() === 'doctor'
             ? trim((string) ($post['cnam_mode'] ?? $existing->getCnamMode()))
             : $existing->getCnamMode();
+        // Tarif réglementé par l'État / CNOM (jamais saisi librement par le médecin)
         $fee = $existing->getRole() === 'doctor'
-            ? (float) ($post['consultation_fee'] ?? $existing->getConsultationFee())
-            : $existing->getConsultationFee();
+            ? self::getRegulatedConsultationFee($specialty)['fee']
+            : 0.0;
 
         $currentPassword = (string) ($post['current_password'] ?? '');
         $newPassword = (string) ($post['new_password'] ?? '');
@@ -628,9 +678,6 @@ class AuthController extends Controller
             }
             if (!in_array($cnamMode, self::ALLOWED_CNAM_MODES, true)) {
                 $cnamMode = 'Conventionné CNAM';
-            }
-            if ($fee < 0 || $fee > 500) {
-                $errors[] = 'Le tarif de consultation doit être compris entre 0 et 500 TND.';
             }
         }
 
@@ -663,6 +710,14 @@ class AuthController extends Controller
             }
         }
 
+        $avatarPath = $existing->getAvatarPath();
+        if (empty($errors) && isset($files['avatar']) && is_array($files['avatar']) && ($files['avatar']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $uploaded = $this->handleImageUpload($files['avatar'], 'avatars', $errors);
+            if ($uploaded !== null) {
+                $avatarPath = $uploaded;
+            }
+        }
+
         if (!empty($errors)) {
             return ['success' => false, 'errors' => $errors];
         }
@@ -672,6 +727,11 @@ class AuthController extends Controller
                     email = :email,
                     phone = :phone,
                     governorate = :governorate,
+                    address = :address,
+                    latitude = :lat,
+                    longitude = :lng,
+                    bio = :bio,
+                    avatar_path = :avatar,
                     doctor_title = :doctor_title,
                     specialty = :specialty,
                     cnam_mode = :cnam_mode,
@@ -681,6 +741,11 @@ class AuthController extends Controller
             ':email'        => $email,
             ':phone'        => $cleanPhone,
             ':governorate'  => $governorate,
+            ':address'      => $address,
+            ':lat'          => $latitude,
+            ':lng'          => $longitude,
+            ':bio'          => $bio,
+            ':avatar'       => $avatarPath,
             ':doctor_title' => $doctorTitle,
             ':specialty'    => $specialty,
             ':cnam_mode'    => $cnamMode,
@@ -784,5 +849,243 @@ class AuthController extends Controller
             ':action_type' => mb_substr($actionType, 0, 60),
             ':description' => mb_substr($description, 0, 255),
         ]);
+    }
+
+    // ------------------------------------------------------------------------
+    // UPLOAD SECURISE D'IMAGES (PHOTO DE PROFIL & CERTIFICATS MEDECIN)
+    // ------------------------------------------------------------------------
+
+    private function handleImageUpload(array $file, string $subDir, array &$errors): ?string
+    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $errors[] = 'Erreur lors du téléversement du fichier image.';
+            return null;
+        }
+        if ((int) ($file['size'] ?? 0) > 2 * 1024 * 1024) {
+            $errors[] = 'L\'image ne doit pas dépasser 2 Mo.';
+            return null;
+        }
+
+        $tmpPath = (string) ($file['tmp_name'] ?? '');
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mime = (string) $finfo->file($tmpPath);
+        $allowed = [
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            'image/webp' => 'webp',
+        ];
+        if (!isset($allowed[$mime])) {
+            $errors[] = 'Format d\'image non supporté (JPG, PNG ou WEBP uniquement).';
+            return null;
+        }
+
+        $targetDir = __DIR__ . '/../uploads/' . $subDir;
+        if (!is_dir($targetDir) && !mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
+            $errors[] = 'Impossible de créer le dossier d\'uploads.';
+            return null;
+        }
+
+        $filename = bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
+        $destPath = $targetDir . '/' . $filename;
+        if (!move_uploaded_file($tmpPath, $destPath)) {
+            $errors[] = 'Impossible d\'enregistrer l\'image sur le serveur.';
+            return null;
+        }
+
+        return 'uploads/' . $subDir . '/' . $filename;
+    }
+
+    public function getDoctorCertificates(int $doctorId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT * FROM doctor_certificates WHERE doctor_id = :did ORDER BY id DESC'
+        );
+        $stmt->execute([':did' => $doctorId]);
+        return $stmt->fetchAll();
+    }
+
+    public function addDoctorCertificate(int $doctorId, array $post, array $files): array
+    {
+        $doctor = $this->findById($doctorId);
+        if ($doctor === null || $doctor->getRole() !== 'doctor') {
+            return ['success' => false, 'errors' => ['Accès réservé aux médecins.']];
+        }
+
+        $errors = [];
+        $title = trim((string) ($post['cert_title'] ?? ''));
+        $institution = trim((string) ($post['cert_institution'] ?? ''));
+        $year = trim((string) ($post['cert_year'] ?? ''));
+
+        if (mb_strlen($title) < 3) {
+            $errors[] = 'L\'intitulé du diplôme ou certificat est requis (min 3 caractères).';
+        }
+        if (!isset($files['cert_image']) || !is_array($files['cert_image']) || ($files['cert_image']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            $errors[] = 'Veuillez sélectionner une image (JPG, PNG ou WEBP) du certificat.';
+        }
+
+        $imagePath = null;
+        if (empty($errors)) {
+            $imagePath = $this->handleImageUpload($files['cert_image'], 'certificates', $errors);
+        }
+
+        if (!empty($errors) || $imagePath === null) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO doctor_certificates (doctor_id, title, institution, year_obtained, image_path)
+             VALUES (:did, :title, :inst, :yr, :img)'
+        );
+        $stmt->execute([
+            ':did'   => $doctorId,
+            ':title' => mb_substr($title, 0, 150),
+            ':inst'  => mb_substr($institution, 0, 150),
+            ':yr'    => mb_substr($year, 0, 10),
+            ':img'   => $imagePath,
+        ]);
+
+        $this->logHistory($doctorId, 'CERT_ADD', "Ajout du certificat : {$title}");
+        return ['success' => true, 'message' => 'Certificat ajouté à votre profil professionnel.'];
+    }
+
+    public function deleteDoctorCertificate(int $doctorId, int $certId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT image_path FROM doctor_certificates WHERE id = :id AND doctor_id = :did'
+        );
+        $stmt->execute([':id' => $certId, ':did' => $doctorId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return ['success' => false, 'errors' => ['Certificat introuvable.']];
+        }
+
+        $del = $this->db->prepare('DELETE FROM doctor_certificates WHERE id = :id AND doctor_id = :did');
+        $del->execute([':id' => $certId, ':did' => $doctorId]);
+
+        $fullPath = __DIR__ . '/../' . (string) $row['image_path'];
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+
+        return ['success' => true, 'message' => 'Certificat supprimé.'];
+    }
+
+    // ------------------------------------------------------------------------
+    // GESTION DES SECRETAIRES ASSIGNÉES PAR UN MEDECIN
+    // ------------------------------------------------------------------------
+
+    /**
+     * @return UserModel[]
+     */
+    public function getDoctorSecretaries(int $doctorId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT * FROM users WHERE role = 'secretary' AND employer_doctor_id = :did ORDER BY id DESC"
+        );
+        $stmt->execute([':did' => $doctorId]);
+        $list = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $list[] = UserModel::fromArray($row);
+        }
+        return $list;
+    }
+
+    public function assignSecretaryByDoctor(int $doctorId, array $post): array
+    {
+        $doctor = $this->findById($doctorId);
+        if ($doctor === null || $doctor->getRole() !== 'doctor') {
+            return ['success' => false, 'errors' => ['Accès réservé aux médecins.']];
+        }
+
+        $errors = [];
+        $username = trim((string) ($post['username'] ?? ''));
+        $fullName = trim((string) ($post['full_name'] ?? ''));
+        $email = trim((string) ($post['email'] ?? ''));
+        $phone = preg_replace('/\s+/', '', trim((string) ($post['phone'] ?? '')));
+        $password = (string) ($post['password'] ?? '');
+
+        if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {
+            $errors[] = 'Nom d\'utilisateur invalide (3-50 caractères alphanumériques, _ ou -).';
+        }
+        if (mb_strlen($fullName) < 3) {
+            $errors[] = 'Le nom complet de la secrétaire est obligatoire.';
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = 'Adresse email invalide.';
+        }
+        if ($phone !== '' && !preg_match('/^[0-9]{8}$/', $phone)) {
+            $errors[] = 'Numéro de téléphone invalide (8 chiffres).';
+        }
+        if (strlen($password) < 8) {
+            $errors[] = 'Le mot de passe initial doit contenir au moins 8 caractères.';
+        }
+        if (empty($errors) && $this->existsByEmailOrUsername($email, $username)) {
+            $errors[] = 'Cet email ou nom d\'utilisateur est déjà utilisé.';
+        }
+
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            "INSERT INTO users (username, email, password, role, employer_doctor_id, full_name, phone, governorate, address)
+             VALUES (:username, :email, :password, 'secretary', :did, :full_name, :phone, :gov, :addr)"
+        );
+        $stmt->execute([
+            ':username'  => $username,
+            ':email'     => $email,
+            ':password'  => password_hash($password, PASSWORD_DEFAULT),
+            ':did'       => $doctorId,
+            ':full_name' => $fullName,
+            ':phone'     => $phone,
+            ':gov'       => $doctor->getGovernorate(),
+            ':addr'      => $doctor->getAddress(),
+        ]);
+
+        $this->logHistory($doctorId, 'SECRETARY_ASSIGN', "Secrétaire assignée : {$fullName} ({$email})");
+        return ['success' => true, 'message' => "Secrétaire {$fullName} assignée à votre cabinet."];
+    }
+
+    public function removeSecretaryByDoctor(int $doctorId, int $secretaryId): array
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM users WHERE id = :sid AND role = 'secretary' AND employer_doctor_id = :did"
+        );
+        $stmt->execute([':sid' => $secretaryId, ':did' => $doctorId]);
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Secrétaire introuvable dans votre cabinet.']];
+        }
+        $this->logHistory($doctorId, 'SECRETARY_REMOVE', "Retrait de la secrétaire #{$secretaryId}");
+        return ['success' => true, 'message' => 'Accès de la secrétaire révoqué.'];
+    }
+
+    /**
+     * Permet à un médecin de relier une secrétaire déjà inscrite par son adresse email.
+     */
+    public function linkExistingSecretaryByEmail(int $doctorId, string $email): array
+    {
+        $email = trim($email);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return ['success' => false, 'errors' => ['Veuillez saisir une adresse email valide.']];
+        }
+
+        $target = $this->findByEmail($email);
+        if ($target === null) {
+            return ['success' => false, 'errors' => ['Aucun compte trouvé avec cet email. Créez-lui un compte ci-contre.']];
+        }
+        if ($target->getRole() !== 'secretary' && $target->getRole() !== 'user') {
+            return ['success' => false, 'errors' => ['Ce compte appartient à un médecin, une clinique ou un administrateur et ne peut pas être assigné comme secrétaire.']];
+        }
+        if ($target->getRole() === 'secretary' && $target->getEmployerDoctorId() !== null && $target->getEmployerDoctorId() !== $doctorId) {
+            return ['success' => false, 'errors' => ['Cette secrétaire est déjà rattachée à un autre cabinet.']];
+        }
+
+        $stmt = $this->db->prepare(
+            "UPDATE users SET role = 'secretary', employer_doctor_id = :did WHERE id = :sid"
+        );
+        $stmt->execute([':did' => $doctorId, ':sid' => $target->getId()]);
+
+        $this->logHistory($doctorId, 'SECRETARY_LINK', "Secrétaire rattachée : {$target->getFullName()} ({$email})");
+        return ['success' => true, 'message' => "{$target->getFullName()} est maintenant rattachée à votre cabinet comme secrétaire."];
     }
 }

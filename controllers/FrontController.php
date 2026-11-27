@@ -41,20 +41,32 @@ class FrontController extends Controller
     public function getMedSpecialtyCatalog(): array
     {
         return [
-            'Cardiologie'       => ['icon' => 'fa-heart-pulse', 'simple_fr' => 'Cœur, tension et essoufflement.'],
-            'Dermatologie'      => ['icon' => 'fa-hand-dots',   'simple_fr' => 'Peau, allergies et démangeaisons.'],
-            'Pédiatrie'         => ['icon' => 'fa-baby',        'simple_fr' => 'Santé des bébés et enfants.'],
-            'Ophtalmologie'     => ['icon' => 'fa-eye',         'simple_fr' => 'Yeux, vision et lunettes.'],
-            'ORL'               => ['icon' => 'fa-ear-listen',  'simple_fr' => 'Oreilles, nez, gorge et vertiges.'],
-            'Médecine Générale' => ['icon' => 'fa-stethoscope', 'simple_fr' => 'Bilan général et suivi familial.'],
+            'Médecine Générale'  => ['icon' => 'fa-stethoscope',      'simple_fr' => 'Bilan général et suivi familial.'],
+            'Cardiologie'        => ['icon' => 'fa-heart-pulse',      'simple_fr' => 'Cœur, tension et essoufflement.'],
+            'Dermatologie'       => ['icon' => 'fa-hand-dots',        'simple_fr' => 'Peau, allergies et démangeaisons.'],
+            'Pédiatrie'          => ['icon' => 'fa-baby',             'simple_fr' => 'Santé des bébés et enfants.'],
+            'Ophtalmologie'      => ['icon' => 'fa-eye',              'simple_fr' => 'Yeux, vision et lunettes.'],
+            'ORL'                => ['icon' => 'fa-ear-listen',       'simple_fr' => 'Oreilles, nez, gorge et vertiges.'],
+            'Gynécologie'        => ['icon' => 'fa-person-pregnant',  'simple_fr' => 'Suivi gynécologique et grossesse.'],
+            'Orthopédie'         => ['icon' => 'fa-bone',             'simple_fr' => 'Os, articulations et traumatologie.'],
+            'Gastro-entérologie' => ['icon' => 'fa-notes-medical',    'simple_fr' => 'Estomac, digestion et foie.'],
+            'Endocrinologie'     => ['icon' => 'fa-droplet',          'simple_fr' => 'Diabète, thyroïde et hormones.'],
+            'Psychiatrie'        => ['icon' => 'fa-brain',            'simple_fr' => 'Santé mentale, anxiété et sommeil.'],
+            'Neurologie'         => ['icon' => 'fa-head-side-virus',  'simple_fr' => 'Migraines, nerfs et système nerveux.'],
+            'Psychothérapie'     => ['icon' => 'fa-comments',         'simple_fr' => 'Thérapie comportementale et suivi psychologique.'],
         ];
     }
 
     /**
      * @return UserModel[]
      */
-    public function getDoctors(string $specialty = '', string $governorate = '', string $search = ''): array
-    {
+    public function getDoctors(
+        string $specialty = '',
+        string $governorate = '',
+        string $search = '',
+        ?float $userLat = 36.8065,
+        ?float $userLng = 10.1815
+    ): array {
         $sql = "SELECT * FROM users WHERE role = 'doctor'";
         $params = [];
 
@@ -67,12 +79,13 @@ class FrontController extends Controller
             $params[':governorate'] = $governorate;
         }
         if ($search !== '') {
-            $sql .= ' AND (full_name LIKE :s1 OR specialty LIKE :s2 OR governorate LIKE :s3 OR doctor_title LIKE :s4)';
+            $sql .= ' AND (full_name LIKE :s1 OR specialty LIKE :s2 OR governorate LIKE :s3 OR doctor_title LIKE :s4 OR address LIKE :s5)';
             $like = '%' . $search . '%';
             $params[':s1'] = $like;
             $params[':s2'] = $like;
             $params[':s3'] = $like;
             $params[':s4'] = $like;
+            $params[':s5'] = $like;
         }
 
         $sql .= ' ORDER BY full_name ASC';
@@ -83,6 +96,26 @@ class FrontController extends Controller
         foreach ($stmt->fetchAll() as $row) {
             $doctors[] = UserModel::fromArray($row);
         }
+
+        // Tri du plus proche au plus loin selon la position de l'utilisateur (Haversine)
+        if ($userLat !== null && $userLng !== null) {
+            $dist = static function (?float $lat, ?float $lng) use ($userLat, $userLng): float {
+                if ($lat === null || $lng === null) {
+                    return 99999.0;
+                }
+                $dLat = deg2rad($lat - $userLat);
+                $dLon = deg2rad($lng - $userLng);
+                $a = sin($dLat / 2) ** 2 + cos(deg2rad($userLat)) * cos(deg2rad($lat)) * sin($dLon / 2) ** 2;
+                return 6371.0 * 2.0 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a)));
+            };
+
+            usort($doctors, static function (UserModel $a, UserModel $b) use ($dist): int {
+                $da = $dist($a->getLatitude(), $a->getLongitude());
+                $db = $dist($b->getLatitude(), $b->getLongitude());
+                return $da <=> $db;
+            });
+        }
+
         return $doctors;
     }
 
@@ -107,6 +140,77 @@ class FrontController extends Controller
         ];
     }
 
+    /**
+     * Durée moyenne officielle d'une consultation selon la spécialité (en minutes).
+     * Empêche tout chevauchement de rendez-vous.
+     */
+    public static function getSpecialtyDurationMinutes(string $specialty): int
+    {
+        $s = mb_strtolower(trim($specialty), 'UTF-8');
+        if (str_contains($s, 'psychothér') || str_contains($s, 'psychother')) {
+            return 60;
+        }
+        if (str_contains($s, 'psych') || str_contains($s, 'neuro')) {
+            return 45;
+        }
+        if (
+            str_contains($s, 'cardio') ||
+            str_contains($s, 'gyn') ||
+            str_contains($s, 'ortho') ||
+            str_contains($s, 'gastro') ||
+            str_contains($s, 'endocr')
+        ) {
+            return 30;
+        }
+        // Médecine Générale, Dermatologie, Pédiatrie, Ophtalmologie, ORL
+        return 20;
+    }
+
+    /**
+     * Génère les créneaux horaires exacts (matin 08:30–12:30, après-midi 14:00–17:30)
+     * espacés de la durée de la spécialité, avec état libre / occupé pour une date donnée.
+     */
+    public function getDoctorScheduleSlots(int $doctorId, string $specialty, string $date): array
+    {
+        $duration = self::getSpecialtyDurationMinutes($specialty);
+        $booked = [];
+
+        if ($doctorId > 0 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $stmt = $this->db->prepare(
+                "SELECT appointment_time FROM appointments
+                 WHERE doctor_id = :did AND appointment_date = :d AND status <> 'cancelled'"
+            );
+            $stmt->execute([':did' => $doctorId, ':d' => $date]);
+            foreach ($stmt->fetchAll() as $row) {
+                $booked[(string) $row['appointment_time']] = true;
+            }
+        }
+
+        $slots = [];
+        $windows = [
+            [8 * 60 + 30, 12 * 60 + 30],  // 08:30 -> 12:30
+            [14 * 60,     17 * 60 + 30],  // 14:00 -> 17:30
+        ];
+
+        foreach ($windows as [$startMin, $endMin]) {
+            for ($m = $startMin; $m + $duration <= $endMin; $m += $duration) {
+                $h = str_pad((string) intdiv($m, 60), 2, '0', STR_PAD_LEFT);
+                $min = str_pad((string) ($m % 60), 2, '0', STR_PAD_LEFT);
+                $timeStr = "{$h}:{$min}";
+                $slots[] = [
+                    'time'      => $timeStr,
+                    'available' => !isset($booked[$timeStr]),
+                ];
+            }
+        }
+
+        return [
+            'duration' => $duration,
+            'date'     => $date,
+            'slots'    => $slots,
+        ];
+    }
+
     public function bookAppointment(int $patientId, array $post): array
     {
         $errors = [];
@@ -126,9 +230,12 @@ class FrontController extends Controller
             $errors[] = 'La date du rendez-vous doit être aujourd\'hui ou une date future.';
         }
 
-        $allowedSlots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
-        if (!in_array($time, $allowedSlots, true)) {
-            $errors[] = 'Créneau horaire invalide.';
+        if ($doctor !== null) {
+            $schedule = $this->getDoctorScheduleSlots($doctorId, $doctor->getSpecialty(), $date);
+            $allowedSlots = array_column($schedule['slots'], 'time');
+            if (!in_array($time, $allowedSlots, true)) {
+                $errors[] = 'Créneau horaire invalide pour la durée de consultation (' . $schedule['duration'] . ' min) de cette spécialité.';
+            }
         }
 
         if (mb_strlen($reason) < 3 || mb_strlen($reason) > 150) {
@@ -841,5 +948,155 @@ class FrontController extends Controller
 
         $this->auth->logHistory($clinic->getId(), 'CAND_STATUS', "Candidature #{$candidatureId} marquée {$status}");
         return ['success' => true, 'message' => 'Statut de la candidature mis à jour.'];
+    }
+
+    // ------------------------------------------------------------------------
+    // FICHES PATIENTS PRIVEES DU CABINET (MEDECIN + SECRETAIRE)
+    // ------------------------------------------------------------------------
+
+    /**
+     * Retourne toutes les fiches patients du cabinet d'un médecin + leurs consultations/ordonnances.
+     */
+    public function getCabinetFiches(int $doctorId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT pf.*, u.full_name AS patient_name, u.email AS patient_email, u.phone AS patient_phone, u.governorate AS patient_gov
+             FROM patient_fiches pf
+             INNER JOIN users u ON u.id = pf.patient_id
+             WHERE pf.doctor_id = :did
+             ORDER BY pf.updated_at DESC'
+        );
+        $stmt->execute([':did' => $doctorId]);
+        $fiches = $stmt->fetchAll();
+
+        $entryStmt = $this->db->prepare(
+            'SELECT fe.*, u.full_name AS author_name
+             FROM fiche_entries fe
+             INNER JOIN users u ON u.id = fe.created_by
+             WHERE fe.fiche_id = :fid
+             ORDER BY fe.visit_date DESC, fe.id DESC'
+        );
+
+        foreach ($fiches as &$f) {
+            $entryStmt->execute([':fid' => (int) $f['id']]);
+            $f['entries'] = $entryStmt->fetchAll();
+        }
+        unset($f);
+
+        return $fiches;
+    }
+
+    /**
+     * Liste des patients du cabinet (ayant déjà pris RDV avec ce médecin ou tous les patients inscrits).
+     */
+    public function getSelectablePatientsForCabinet(int $doctorId): array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT DISTINCT u.id, u.full_name, u.email, u.phone
+             FROM users u
+             LEFT JOIN appointments a ON a.patient_id = u.id AND a.doctor_id = :did
+             WHERE u.role = 'user'
+             ORDER BY (a.id IS NOT NULL) DESC, u.full_name ASC"
+        );
+        $stmt->execute([':did' => $doctorId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Création ou mise à jour de la fiche administrative/médicale par la Secrétaire ou le Médecin.
+     */
+    public function saveCabinetFiche(int $doctorId, int $actorUserId, array $post): array
+    {
+        $patientId = (int) ($post['patient_id'] ?? 0);
+        $cnamStatus = trim((string) ($post['cnam_status'] ?? 'Non vérifié'));
+        $bloodGroup = trim((string) ($post['blood_group'] ?? ''));
+        $allergies = trim((string) ($post['allergies'] ?? ''));
+        $chronic = trim((string) ($post['chronic_conditions'] ?? ''));
+        $adminNotes = trim((string) ($post['admin_notes'] ?? ''));
+
+        $patient = $this->auth->findById($patientId);
+        if ($patient === null || $patient->getRole() !== 'user') {
+            return ['success' => false, 'errors' => ['Patient introuvable.']];
+        }
+        if (!in_array($bloodGroup, AuthController::ALLOWED_BLOOD_GROUPS, true)) {
+            $bloodGroup = '';
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO patient_fiches (doctor_id, patient_id, cnam_status, blood_group, allergies, chronic_conditions, admin_notes, updated_by)
+             VALUES (:did, :pid, :cnam, :bg, :all, :chr, :notes, :actor)
+             ON DUPLICATE KEY UPDATE
+               cnam_status = VALUES(cnam_status),
+               blood_group = VALUES(blood_group),
+               allergies = VALUES(allergies),
+               chronic_conditions = VALUES(chronic_conditions),
+               admin_notes = VALUES(admin_notes),
+               updated_by = VALUES(updated_by)'
+        );
+        $stmt->execute([
+            ':did'   => $doctorId,
+            ':pid'   => $patientId,
+            ':cnam'  => mb_substr($cnamStatus !== '' ? $cnamStatus : 'Non vérifié', 0, 60),
+            ':bg'    => $bloodGroup,
+            ':all'   => $allergies,
+            ':chr'   => $chronic,
+            ':notes' => $adminNotes,
+            ':actor' => $actorUserId,
+        ]);
+
+        $this->auth->logHistory($actorUserId, 'CABINET_FICHE', 'Mise à jour fiche cabinet pour ' . $patient->getFullName());
+        return ['success' => true, 'message' => 'Fiche patient enregistrée dans le cabinet.'];
+    }
+
+    /**
+     * Ajout d'une consultation / ordonnance — STRICTEMENT réservé au Médecin.
+     */
+    public function addOrdonnanceEntry(int $doctorId, array $post): array
+    {
+        $ficheId = (int) ($post['fiche_id'] ?? 0);
+        $visitDate = trim((string) ($post['visit_date'] ?? date('Y-m-d')));
+        $vitals = trim((string) ($post['vitals'] ?? ''));
+        $diagnosis = trim((string) ($post['diagnosis'] ?? ''));
+        $ordonnance = trim((string) ($post['ordonnance'] ?? ''));
+
+        $errors = [];
+        if ($ficheId <= 0) {
+            $errors[] = 'Fiche patient invalide.';
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $visitDate)) {
+            $visitDate = date('Y-m-d');
+        }
+        if (mb_strlen($diagnosis) < 3) {
+            $errors[] = 'Le diagnostic / motif clinique est requis (min 3 caractères).';
+        }
+        if (mb_strlen($ordonnance) < 3) {
+            $errors[] = 'Le contenu de l\'ordonnance est requis (min 3 caractères).';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        // Vérifier que cette fiche appartient bien à ce médecin
+        $check = $this->db->prepare('SELECT id FROM patient_fiches WHERE id = :fid AND doctor_id = :did');
+        $check->execute([':fid' => $ficheId, ':did' => $doctorId]);
+        if (!$check->fetch()) {
+            return ['success' => false, 'errors' => ['Accès refusé : cette fiche n\'appartient pas à votre cabinet.']];
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO fiche_entries (fiche_id, visit_date, vitals, diagnosis, ordonnance, created_by)
+             VALUES (:fid, :vdate, :vitals, :diag, :ord, :did)'
+        );
+        $stmt->execute([
+            ':fid'    => $ficheId,
+            ':vdate'  => $visitDate,
+            ':vitals' => mb_substr($vitals, 0, 150),
+            ':diag'   => $diagnosis,
+            ':ord'    => $ordonnance,
+            ':did'    => $doctorId,
+        ]);
+
+        $this->auth->logHistory($doctorId, 'ORDONNANCE_ADD', "Ordonnance enregistrée sur la fiche #{$ficheId}");
+        return ['success' => true, 'message' => 'Ordonnance et note médicale ajoutées à la fiche.'];
     }
 }

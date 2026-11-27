@@ -21,7 +21,7 @@ session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; script-src 'self'; img-src 'self' data:;");
+header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; script-src 'self' https://unpkg.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com;");
 
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/FrontController.php';
@@ -53,10 +53,11 @@ if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
 
 $homeForRole = static function (string $role): string {
     return match ($role) {
-        'admin'  => 'admin_space',
-        'doctor' => 'doctor_space',
-        'clinic' => 'clinic_space',
-        default  => 'directory',
+        'admin'     => 'admin_space',
+        'doctor'    => 'doctor_space',
+        'secretary' => 'secretary_space',
+        'clinic'    => 'clinic_space',
+        default     => 'directory',
     };
 };
 
@@ -209,6 +210,8 @@ switch ($action) {
             'csrfToken'    => $csrfToken,
             'cartCount'    => $cartCount,
             'user'         => $user,
+            'certificates' => $user->getRole() === 'doctor' ? $auth->getDoctorCertificates($uid) : [],
+            'tariffInfo'   => $user->getRole() === 'doctor' ? AuthController::getRegulatedConsultationFee($user->getSpecialty()) : null,
             'governorates' => AuthController::ALLOWED_GOVERNORATES,
             'specialties'  => array_keys($front->getMedSpecialtyCatalog()),
             'doctorTitles' => AuthController::ALLOWED_DOCTOR_TITLES,
@@ -221,10 +224,60 @@ switch ($action) {
     case 'update_profile':
         $auth->requireAuth();
         if ($method === 'POST') {
-            $res = $auth->updateUserProfile((int) $_SESSION['user_id'], $_POST);
+            $res = $auth->updateUserProfile((int) $_SESSION['user_id'], $_POST, $_FILES);
             $redirectWithFlash('index.php?action=profile', $res);
         }
         header('Location: index.php?action=profile');
+        break;
+
+    case 'add_certificate':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $auth->addDoctorCertificate((int) $_SESSION['user_id'], $_POST, $_FILES);
+            $redirectWithFlash('index.php?action=profile', $res);
+        }
+        header('Location: index.php?action=profile');
+        break;
+
+    case 'delete_certificate':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $auth->deleteDoctorCertificate((int) $_SESSION['user_id'], (int) ($_POST['certificate_id'] ?? 0));
+            $redirectWithFlash('index.php?action=profile', $res);
+        }
+        header('Location: index.php?action=profile');
+        break;
+
+    case 'doctor_slots':
+        header('Content-Type: application/json; charset=UTF-8');
+        $docId = (int) ($_GET['doctor_id'] ?? 0);
+        $date = trim((string) ($_GET['date'] ?? date('Y-m-d', strtotime('+1 day'))));
+        $doc = $auth->findById($docId);
+        if ($doc === null || $doc->getRole() !== 'doctor') {
+            echo json_encode(['error' => 'Médecin introuvable', 'slots' => []]);
+            exit;
+        }
+        echo json_encode($front->getDoctorScheduleSlots($docId, $doc->getSpecialty(), $date));
+        exit;
+
+    case 'doctor_profile':
+        $docId = (int) ($_GET['id'] ?? 0);
+        $doctor = $auth->findById($docId);
+        if ($doctor === null || $doctor->getRole() !== 'doctor') {
+            header('Location: index.php?action=directory');
+            exit;
+        }
+        $front->render('doctor_profile', [
+            'pageTitle'    => $doctor->getDisplayName() . ' — Profil Médecin Rendezvouya',
+            'currentPage'  => 'directory',
+            'csrfToken'    => $csrfToken,
+            'cartCount'    => $cartCount,
+            'doctor'       => $doctor,
+            'certificates' => $auth->getDoctorCertificates($doctor->getId()),
+            'tariffInfo'   => AuthController::getRegulatedConsultationFee($doctor->getSpecialty()),
+            'flashSuccess' => $flashSuccess,
+            'errors'       => $flashErrors,
+        ], 'layout');
         break;
 
     case 'logout':
@@ -253,7 +306,7 @@ switch ($action) {
             'cartCount'    => $cartCount,
             'user'         => $user,
             'history'      => $auth->getUserHistory($uid),
-            'appointments'  => $front->getUserAppointments($uid, $user->getRole()),
+            'appointments'  => $front->getUserAppointments($uid, 'user'),
             'calendarMonth' => preg_match('/^\d{4}-\d{2}$/', (string) ($_GET['month'] ?? '')) ? (string) $_GET['month'] : date('Y-m'),
             'orders'       => $front->getUserOrders($uid),
             'bloodGroups'  => AuthController::ALLOWED_BLOOD_GROUPS,
@@ -279,6 +332,19 @@ switch ($action) {
         $gov = trim((string) ($_GET['governorate'] ?? ''));
         $q = trim((string) ($_GET['q'] ?? ''));
         $uid = (int) $_SESSION['user_id'];
+        // Position GPS utilisateur (depuis ?lat=&lng= ou session, défaut Tunis)
+        if (isset($_GET['lat'], $_GET['lng']) && is_numeric($_GET['lat']) && is_numeric($_GET['lng'])) {
+            $gLat = (float) $_GET['lat'];
+            $gLng = (float) $_GET['lng'];
+            if ($gLat >= -90 && $gLat <= 90 && $gLng >= -180 && $gLng <= 180) {
+                $_SESSION['user_lat'] = $gLat;
+                $_SESSION['user_lng'] = $gLng;
+            }
+        }
+        $hasGps = isset($_SESSION['user_lat'], $_SESSION['user_lng']);
+        $userLat = $hasGps ? (float) $_SESSION['user_lat'] : 36.8065;
+        $userLng = $hasGps ? (float) $_SESSION['user_lng'] : 10.1815;
+
         $userAppointments = $front->getUserAppointments($uid, (string) ($_SESSION['role'] ?? 'user'));
         $upcomingCount = 0;
         foreach ($userAppointments as $a) {
@@ -288,15 +354,18 @@ switch ($action) {
         }
 
         $front->render('directory', [
-            'pageTitle'     => 'Annuaire Médecins Med.tn & RDV — Rendezvouya',
+            'pageTitle'     => 'Annuaire Médecins & RDV — Rendezvouya',
             'currentPage'   => 'directory',
             'csrfToken'     => $csrfToken,
             'cartCount'     => $cartCount,
-            'doctors'       => $front->getDoctors($spec, $gov, $q),
+            'doctors'       => $front->getDoctors($spec, $gov, $q, $userLat, $userLng),
             'catalog'       => $front->getMedSpecialtyCatalog(),
             'filterSpec'    => $spec,
             'filterGov'     => $gov,
             'filterQuery'   => $q,
+            'userLat'       => $userLat,
+            'userLng'       => $userLng,
+            'hasGps'        => $hasGps,
             'governorates'  => AuthController::ALLOWED_GOVERNORATES,
             'upcomingCount' => $upcomingCount,
             'userName'      => (string) ($_SESSION['full_name'] ?? ($_SESSION['username'] ?? '')),
@@ -564,19 +633,28 @@ switch ($action) {
         header('Location: index.php?action=admin_space&tab=store');
         break;
 
-    // --- ESPACE MEDECIN : AGENDA & RENDEZ-VOUS PATIENTS ---
+    // --- ESPACE MEDECIN : AGENDA, SECRETAIRE & FICHES PATIENTS ---
     case 'doctor_space':
         $auth->requireRole('doctor');
         $uid = (int) $_SESSION['user_id'];
         $doctor = $auth->findById($uid);
         $month = preg_match('/^\d{4}-\d{2}$/', (string) ($_GET['month'] ?? '')) ? (string) $_GET['month'] : date('Y-m');
+        $tab = (string) ($_GET['tab'] ?? 'agenda');
+        if (!in_array($tab, ['agenda', 'fiches', 'secretary'], true)) {
+            $tab = 'agenda';
+        }
         $front->render('doctor_space', [
-            'pageTitle'     => 'Mon Agenda Médecin — Rendezvouya',
+            'pageTitle'     => 'Mon Cabinet Médecin — Rendezvouya',
             'currentPage'   => 'doctor_space',
+            'doctorTab'     => $tab,
             'csrfToken'     => $csrfToken,
             'cartCount'     => $cartCount,
             'doctor'        => $doctor,
             'appointments'  => $front->getUserAppointments($uid, 'doctor'),
+            'secretaries'   => $auth->getDoctorSecretaries($uid),
+            'cabinetFiches' => $front->getCabinetFiches($uid),
+            'patientsList'  => $front->getSelectablePatientsForCabinet($uid),
+            'bloodGroups'   => AuthController::ALLOWED_BLOOD_GROUPS,
             'calendarMonth' => $month,
             'flashSuccess'  => $flashSuccess,
             'errors'        => $flashErrors,
@@ -591,9 +669,102 @@ switch ($action) {
                 (int) $_SESSION['user_id'],
                 (string) ($_POST['status'] ?? '')
             );
-            $redirectWithFlash('index.php?action=doctor_space', $res);
+            $redirectWithFlash('index.php?action=doctor_space&tab=agenda', $res);
         }
-        header('Location: index.php?action=doctor_space');
+        header('Location: index.php?action=doctor_space&tab=agenda');
+        break;
+
+    case 'doctor_assign_secretary':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $auth->assignSecretaryByDoctor((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=doctor_space&tab=secretary', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=secretary');
+        break;
+
+    case 'doctor_link_secretary':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $auth->linkExistingSecretaryByEmail((int) $_SESSION['user_id'], (string) ($_POST['secretary_email'] ?? ''));
+            $redirectWithFlash('index.php?action=doctor_space&tab=secretary', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=secretary');
+        break;
+
+    case 'doctor_remove_secretary':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $auth->removeSecretaryByDoctor((int) $_SESSION['user_id'], (int) ($_POST['secretary_id'] ?? 0));
+            $redirectWithFlash('index.php?action=doctor_space&tab=secretary', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=secretary');
+        break;
+
+    case 'cabinet_save_fiche':
+        $auth->requireAuth();
+        $role = (string) ($_SESSION['role'] ?? '');
+        $uid = (int) $_SESSION['user_id'];
+        if ($role === 'doctor') {
+            $res = $front->saveCabinetFiche($uid, $uid, $_POST);
+            $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
+        } elseif ($role === 'secretary') {
+            $sec = $auth->findById($uid);
+            $empDocId = $sec?->getEmployerDoctorId() ?? 0;
+            if ($empDocId <= 0) {
+                $redirectWithFlash('index.php?action=secretary_space', ['success' => false, 'errors' => ['Aucun médecin employeur associé.']]);
+            }
+            $res = $front->saveCabinetFiche($empDocId, $uid, $_POST);
+            $redirectWithFlash('index.php?action=secretary_space', $res);
+        }
+        http_response_code(403);
+        exit('Accès refusé (403).');
+
+    case 'doctor_add_ordonnance':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $front->addOrdonnanceEntry((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=fiches');
+        break;
+
+    // --- ESPACE SECRETAIRE : AGENDA DU MEDECIN & FICHES ADMINISTRATIVES ---
+    case 'secretary_space':
+        $auth->requireRole('secretary');
+        $uid = (int) $_SESSION['user_id'];
+        $secretary = $auth->findById($uid);
+        $empDocId = $secretary?->getEmployerDoctorId() ?? 0;
+        $employerDoctor = $empDocId > 0 ? $auth->findById($empDocId) : null;
+        $month = preg_match('/^\d{4}-\d{2}$/', (string) ($_GET['month'] ?? '')) ? (string) $_GET['month'] : date('Y-m');
+        $front->render('secretary_space', [
+            'pageTitle'      => 'Espace Secrétaire Médicale — Rendezvouya',
+            'currentPage'    => 'secretary_space',
+            'csrfToken'      => $csrfToken,
+            'cartCount'      => $cartCount,
+            'secretary'      => $secretary,
+            'employerDoctor' => $employerDoctor,
+            'appointments'   => $empDocId > 0 ? $front->getUserAppointments($empDocId, 'doctor') : [],
+            'cabinetFiches'  => $empDocId > 0 ? $front->getCabinetFiches($empDocId) : [],
+            'patientsList'   => $empDocId > 0 ? $front->getSelectablePatientsForCabinet($empDocId) : [],
+            'bloodGroups'    => AuthController::ALLOWED_BLOOD_GROUPS,
+            'calendarMonth'  => $month,
+            'flashSuccess'   => $flashSuccess,
+            'errors'         => $flashErrors,
+        ], 'layout');
+        break;
+
+    case 'secretary_rdv_status':
+        $auth->requireRole('secretary');
+        if ($method === 'POST') {
+            $sec = $auth->findById((int) $_SESSION['user_id']);
+            $empDocId = $sec?->getEmployerDoctorId() ?? 0;
+            $res = $empDocId > 0
+                ? $front->updateDoctorAppointmentStatus((int) ($_POST['appointment_id'] ?? 0), $empDocId, (string) ($_POST['status'] ?? ''))
+                : ['success' => false, 'errors' => ['Aucun médecin associé à votre compte.']];
+            $redirectWithFlash('index.php?action=secretary_space', $res);
+        }
+        header('Location: index.php?action=secretary_space');
         break;
 
     // --- ESPACE CLINIQUE : MEDECINS, OFFRES & CANDIDATURES ---

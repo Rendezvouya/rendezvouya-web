@@ -63,19 +63,13 @@ $selectedSpec = (string) ($old['specialty'] ?? '');
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="reg_fee">Tarif de consultation (TND)</label>
-                    <input
-                        type="number"
-                        id="reg_fee"
-                        name="consultation_fee"
-                        step="1"
-                        min="0"
-                        max="500"
-                        value="<?= $e((string) ($old['consultation_fee'] ?? '70')) ?>"
-                        <?= $selectedRole === 'doctor' ? '' : 'disabled' ?>
-                    >
-                    <small class="field-error" aria-live="polite"></small>
+                <div class="tariff-info-box">
+                    <strong><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Tarifs réglementés par l'État (CNOM Tunisie)</strong><br>
+                    Le tarif de consultation est fixé automatiquement selon votre spécialité :
+                    <strong>50 TND</strong> (Généraliste — C) &bull;
+                    <strong>80 TND</strong> (Spécialiste — CS) &bull;
+                    <strong>100 TND</strong> (Psychiatre / Neurologue — CNPSY) &bull;
+                    <strong>120 TND</strong> (Psychothérapeute — PSY).
                 </div>
             </div>
 

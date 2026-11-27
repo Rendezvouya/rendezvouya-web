@@ -21,6 +21,38 @@ $initialsFor = static function (string $fullName): string {
     }
     return $ini !== '' ? $ini : 'MD';
 };
+
+// Données JSON pour la mini-carte (points rouges des médecins)
+$mapDoctors = [];
+foreach ($doctors as $doc) {
+    $tariff = AuthController::getRegulatedConsultationFee($doc->getSpecialty());
+    $mapDoctors[] = [
+        'id'          => $doc->getId(),
+        'name'        => $doc->getDisplayName(),
+        'specialty'   => $doc->getSpecialty() ?: 'Médecine Générale',
+        'governorate' => $doc->getGovernorate(),
+        'address'     => $doc->getAddress(),
+        'fee'         => (int) round($tariff['fee']),
+        'lat'         => $doc->getLatitude(),
+        'lng'         => $doc->getLongitude(),
+    ];
+}
+$mapDoctorsJson = htmlspecialchars((string) json_encode($mapDoctors, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
+
+// Pagination propre des cartes (12 par page), tandis que la mini-carte affiche TOUS les médecins filtrés
+$totalDoctors = count($doctors);
+$perPage = 12;
+$totalPages = max(1, (int) ceil($totalDoctors / $perPage));
+$page = max(1, min($totalPages, (int) ($_GET['page'] ?? 1)));
+$pagedDoctors = array_slice($doctors, ($page - 1) * $perPage, $perPage);
+
+$pageUrl = static function (int $p) use ($filterSpec, $filterGov, $filterQuery): string {
+    $params = ['action' => 'directory', 'page' => $p];
+    if ($filterSpec !== '') $params['specialty'] = $filterSpec;
+    if ($filterGov !== '') $params['governorate'] = $filterGov;
+    if ($filterQuery !== '') $params['q'] = $filterQuery;
+    return 'index.php?' . http_build_query($params);
+};
 ?>
 
 <!-- PERSONALIZED CLIENT WELCOME BANNER -->
@@ -28,7 +60,7 @@ $initialsFor = static function (string $fullName): string {
     <div class="client-welcome-text">
         <span class="hero-eyebrow"><i class="fa-solid fa-sparkles" aria-hidden="true"></i> Espace Santé Personnel</span>
         <h1 id="welcome-heading">Bonjour<?= $userName !== '' ? ', ' . $e($userName) : '' ?></h1>
-        <p>Trouvez votre praticien, réservez en un clic avec estimation CNAM ou utilisez l'Assistant Symptômes IA.</p>
+        <p>Trouvez votre praticien à proximité, consultez les tarifs réglementés CNOM et réservez en un clic.</p>
     </div>
 
     <div class="client-quick-grid">
@@ -112,6 +144,34 @@ $initialsFor = static function (string $fullName): string {
     </div>
 </section>
 
+<!-- MINI-CARTE INTERACTIVE DES MEDECINS A PROXIMITE -->
+<section class="card mb-24" aria-label="Carte des médecins à proximité">
+    <div class="map-card-header">
+        <div>
+            <h2 style="margin:0;"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i> Médecins à proximité</h2>
+            <small id="map-location-status" class="muted">Localisation en cours...</small>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" id="btn-locate-me" class="btn btn-outline btn-sm">
+                <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Me localiser
+            </button>
+            <button type="button" id="btn-sort-nearest" class="btn btn-outline btn-sm">
+                <i class="fa-solid fa-arrow-up-short-wide" aria-hidden="true"></i> Trier par proximité
+            </button>
+        </div>
+    </div>
+    <div id="doctors-mini-map"
+         class="mini-map"
+         data-doctors="<?= $mapDoctorsJson ?>"
+         data-user-lat="<?= $e((string) ($userLat ?? 36.8065)) ?>"
+         data-user-lng="<?= $e((string) ($userLng ?? 10.1815)) ?>"
+         data-has-gps="<?= !empty($hasGps) ? '1' : '0' ?>"></div>
+    <div class="map-legend">
+        <span><span class="legend-dot legend-dot--blue"></span> Votre position</span>
+        <span><span class="legend-dot legend-dot--red"></span> Cabinets médicaux (cliquez sur un point rouge pour voir le médecin)</span>
+    </div>
+</section>
+
 <!-- DOCTOR CARDS GRID -->
 <?php if (empty($doctors)): ?>
     <div class="card empty-state">
@@ -121,22 +181,33 @@ $initialsFor = static function (string $fullName): string {
         <a href="index.php?action=directory" class="btn btn-outline btn-sm">Afficher tous les médecins</a>
     </div>
 <?php else: ?>
-    <div class="grid-2">
-        <?php foreach ($doctors as $doc): ?>
+    <div id="doctors-cards-grid" class="grid-2">
+        <?php foreach ($pagedDoctors as $doc): ?>
             <?php
             $docId = $doc->getId();
             $spec = $doc->getSpecialty() ?: 'Médecine Générale';
-            $fee = $doc->getConsultationFee();
+            $tariff = AuthController::getRegulatedConsultationFee($spec);
+            $fee = $tariff['fee'];
             $isProf = $doc->getDoctorTitle() === 'Pr.';
             $initials = $initialsFor($doc->getFullName());
             ?>
-            <article class="card doctor-card">
+            <article class="card doctor-card"
+                     data-lat="<?= $doc->getLatitude() !== null ? $e((string) $doc->getLatitude()) : '' ?>"
+                     data-lng="<?= $doc->getLongitude() !== null ? $e((string) $doc->getLongitude()) : '' ?>">
                 <header class="doctor-header">
                     <div class="doctor-identity">
-                        <div class="doc-avatar <?= $isProf ? 'doc-avatar--prof' : '' ?>" aria-hidden="true"><?= $e($initials) ?></div>
+                        <?php if ($doc->getAvatarPath() !== ''): ?>
+                            <img src="<?= $e($doc->getAvatarPath()) ?>" alt="<?= $e($doc->getDisplayName()) ?>" class="doc-avatar-img">
+                        <?php else: ?>
+                            <div class="doc-avatar <?= $isProf ? 'doc-avatar--prof' : '' ?>" aria-hidden="true"><?= $e($initials) ?></div>
+                        <?php endif; ?>
                         <div>
                             <div class="doctor-title-row">
-                                <h3><?= $e($doc->getDisplayName()) ?></h3>
+                                <h3>
+                                    <a href="index.php?action=doctor_profile&id=<?= $docId ?>" style="color:inherit;">
+                                        <?= $e($doc->getDisplayName()) ?>
+                                    </a>
+                                </h3>
                                 <?php if ($isProf): ?>
                                     <span class="badge badge-warning">Professeur</span>
                                 <?php endif; ?>
@@ -144,55 +215,53 @@ $initialsFor = static function (string $fullName): string {
                             <div class="doctor-meta">
                                 <span class="badge badge-info"><?= $e($spec) ?></span>
                                 <span class="badge"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $e($doc->getGovernorate()) ?></span>
-                                <span class="badge badge-success"><?= $e($doc->getCnamMode()) ?></span>
+                                <span class="distance-badge js-distance-badge is-hidden"></span>
                             </div>
                             <p class="doctor-phone">
                                 <i class="fa-solid fa-phone" aria-hidden="true"></i> <?= $e($doc->getPhone() ?: 'Non renseigné') ?>
+                                <?php if ($doc->getAddress() !== ''): ?>
+                                    &bull; <?= $e($doc->getAddress()) ?>
+                                <?php endif; ?>
                             </p>
                         </div>
                     </div>
-                    <div class="price-pill">
+                    <div class="price-pill" title="Tarif officiel CNOM Tunisie (<?= $e($tariff['range']) ?>)">
                         <strong><?= number_format($fee, 0) ?> TND</strong>
-                        <span>Consultation</span>
+                        <span>Tarif CNOM <?= $e($tariff['code']) ?></span>
                     </div>
                 </header>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                    <span class="badge badge-success"><?= $e($doc->getCnamMode()) ?></span>
+                    <a href="index.php?action=doctor_profile&id=<?= $docId ?>" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-id-card" aria-hidden="true"></i> Voir le profil &amp; diplômes
+                    </a>
+                </div>
 
                 <form method="POST" action="index.php?action=book_rdv" class="booking-panel form-stack" data-validate="true" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                     <input type="hidden" name="doctor_id" value="<?= $docId ?>">
 
-                    <div class="form-row-2">
-                        <div class="form-group">
-                            <label for="date_<?= $docId ?>">Date *</label>
-                            <input type="date" id="date_<?= $docId ?>" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required data-validate-type="future_date">
-                            <small class="field-error" aria-live="polite"></small>
-                        </div>
-                        <div class="form-group">
-                            <label for="time_<?= $docId ?>">Créneau *</label>
-                            <select id="time_<?= $docId ?>" name="appointment_time" required>
-                                <?php foreach ($slots as $slot): ?>
-                                    <option value="<?= $slot ?>"><?= $slot ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <small class="field-error" aria-live="polite"></small>
-                        </div>
+                    <div class="form-group">
+                        <label for="date_<?= $docId ?>">Date du rendez-vous *</label>
+                        <input type="date" id="date_<?= $docId ?>" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required data-validate-type="future_date">
+                        <small class="field-error" aria-live="polite"></small>
                     </div>
 
-                    <div class="form-row-2">
-                        <div class="form-group">
-                            <label for="reason_<?= $docId ?>">Motif *</label>
-                            <input type="text" id="reason_<?= $docId ?>" name="visit_reason" placeholder="Ex: Consultation, bilan..." required data-validate-minlen="3">
-                            <small class="field-error" aria-live="polite"></small>
+                    <div class="form-group js-slot-picker" data-doctor-id="<?= $docId ?>">
+                        <div class="slot-picker-header">
+                            <label style="margin:0;">Créneau disponible *</label>
+                            <span class="badge badge-info js-slot-duration">Séance : <?= FrontController::getSpecialtyDurationMinutes($spec) ?> min</span>
                         </div>
-                        <div class="form-group">
-                            <label for="cnam_<?= $docId ?>">Carte CNAM</label>
-                            <select id="cnam_<?= $docId ?>" name="cnam_card_type">
-                                <option value="jaune">Carnet Jaune (70%)</option>
-                                <option value="rouge">Carnet Rouge (90%)</option>
-                                <option value="apci">APCI (100%)</option>
-                                <option value="none">Sans CNAM</option>
-                            </select>
-                        </div>
+                        <input type="hidden" name="appointment_time" value="" required>
+                        <div class="slot-grid js-slot-grid"></div>
+                        <small class="field-error" aria-live="polite"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reason_<?= $docId ?>">Motif de la consultation *</label>
+                        <input type="text" id="reason_<?= $docId ?>" name="visit_reason" placeholder="Ex: Consultation, bilan, suivi..." required data-validate-minlen="3">
+                        <small class="field-error" aria-live="polite"></small>
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-block">
@@ -202,4 +271,20 @@ $initialsFor = static function (string $fullName): string {
             </article>
         <?php endforeach; ?>
     </div>
+
+    <?php if ($totalPages > 1): ?>
+        <nav class="card mt-16" aria-label="Pagination des médecins" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+            <span class="muted" style="font-size:0.88rem;">
+                Affichage de <strong><?= count($pagedDoctors) ?></strong> sur <strong><?= $totalDoctors ?></strong> médecins (Page <?= $page ?> / <?= $totalPages ?>)
+            </span>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <?php if ($page > 1): ?>
+                    <a href="<?= $e($pageUrl($page - 1)) ?>" class="btn btn-outline btn-sm">&larr; Précédent</a>
+                <?php endif; ?>
+                <?php if ($page < $totalPages): ?>
+                    <a href="<?= $e($pageUrl($page + 1)) ?>" class="btn btn-primary btn-sm">Suivant &rarr;</a>
+                <?php endif; ?>
+            </div>
+        </nav>
+    <?php endif; ?>
 <?php endif; ?>

@@ -14,13 +14,19 @@ class UserModel
     private string $email = '';
     private string $password = '';
     private string $role = 'user';
+    private ?int $employerDoctorId = null;
     private string $doctorTitle = '';
     private string $fullName = '';
     private string $phone = '';
     private string $governorate = 'Tunis';
+    private string $address = '';
+    private ?float $latitude = null;
+    private ?float $longitude = null;
     private string $specialty = '';
     private string $cnamMode = 'Conventionné CNAM';
-    private float $consultationFee = 60.0;
+    private float $consultationFee = 45.0;
+    private string $avatarPath = '';
+    private string $bio = '';
     private string $bloodGroup = '';
     private string $allergies = '';
     private string $chronicConditions = '';
@@ -198,6 +204,24 @@ class UserModel
         $this->createdAt = $createdAt;
     }
 
+    public function getAddress(): string { return $this->address; }
+    public function setAddress(string $address): void { $this->address = $address; }
+
+    public function getLatitude(): ?float { return $this->latitude; }
+    public function setLatitude(?float $latitude): void { $this->latitude = $latitude; }
+
+    public function getLongitude(): ?float { return $this->longitude; }
+    public function setLongitude(?float $longitude): void { $this->longitude = $longitude; }
+
+    public function getAvatarPath(): string { return $this->avatarPath; }
+    public function setAvatarPath(string $avatarPath): void { $this->avatarPath = $avatarPath; }
+
+    public function getBio(): string { return $this->bio; }
+    public function setBio(string $bio): void { $this->bio = $bio; }
+
+    public function getEmployerDoctorId(): ?int { return $this->employerDoctorId; }
+    public function setEmployerDoctorId(?int $employerDoctorId): void { $this->employerDoctorId = $employerDoctorId; }
+
     public static function fromArray(array $row): self
     {
         $user = new self();
@@ -206,13 +230,19 @@ class UserModel
         $user->setEmail((string) ($row['email'] ?? ''));
         $user->setPassword((string) ($row['password'] ?? ''));
         $user->setRole((string) ($row['role'] ?? 'user'));
+        $user->setEmployerDoctorId(isset($row['employer_doctor_id']) && $row['employer_doctor_id'] !== '' ? (int) $row['employer_doctor_id'] : null);
         $user->setDoctorTitle((string) ($row['doctor_title'] ?? ''));
         $user->setFullName((string) ($row['full_name'] ?? ''));
         $user->setPhone((string) ($row['phone'] ?? ''));
         $user->setGovernorate((string) ($row['governorate'] ?? 'Tunis'));
+        $user->setAddress((string) ($row['address'] ?? ''));
+        $user->setLatitude(isset($row['latitude']) && $row['latitude'] !== '' ? (float) $row['latitude'] : null);
+        $user->setLongitude(isset($row['longitude']) && $row['longitude'] !== '' ? (float) $row['longitude'] : null);
         $user->setSpecialty((string) ($row['specialty'] ?? ''));
         $user->setCnamMode((string) ($row['cnam_mode'] ?? 'Conventionné CNAM'));
-        $user->setConsultationFee((float) ($row['consultation_fee'] ?? 60.0));
+        $user->setConsultationFee((float) ($row['consultation_fee'] ?? 45.0));
+        $user->setAvatarPath((string) ($row['avatar_path'] ?? ''));
+        $user->setBio((string) ($row['bio'] ?? ''));
         $user->setBloodGroup((string) ($row['blood_group'] ?? ''));
         $user->setAllergies((string) ($row['allergies'] ?? ''));
         $user->setChronicConditions((string) ($row['chronic_conditions'] ?? ''));
