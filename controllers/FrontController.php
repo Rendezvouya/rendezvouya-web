@@ -955,18 +955,27 @@ class FrontController extends Controller
     // ------------------------------------------------------------------------
 
     /**
-     * Retourne toutes les fiches patients du cabinet d'un médecin + leurs consultations/ordonnances.
+     * Retourne toutes les fiches patients du cabinet d'un médecin (filtrables par nom/tél/email) + leurs consultations.
      */
-    public function getCabinetFiches(int $doctorId): array
+    public function getCabinetFiches(int $doctorId, string $search = ''): array
     {
-        $stmt = $this->db->prepare(
-            'SELECT pf.*, u.full_name AS patient_name, u.email AS patient_email, u.phone AS patient_phone, u.governorate AS patient_gov
-             FROM patient_fiches pf
-             INNER JOIN users u ON u.id = pf.patient_id
-             WHERE pf.doctor_id = :did
-             ORDER BY pf.updated_at DESC'
-        );
-        $stmt->execute([':did' => $doctorId]);
+        $sql = 'SELECT pf.*, u.full_name AS patient_name, u.email AS patient_email, u.phone AS patient_phone, u.governorate AS patient_gov
+                FROM patient_fiches pf
+                INNER JOIN users u ON u.id = pf.patient_id
+                WHERE pf.doctor_id = :did';
+        $params = [':did' => $doctorId];
+
+        if ($search !== '') {
+            $sql .= ' AND (u.full_name LIKE :s1 OR u.phone LIKE :s2 OR u.email LIKE :s3)';
+            $like = '%' . $search . '%';
+            $params[':s1'] = $like;
+            $params[':s2'] = $like;
+            $params[':s3'] = $like;
+        }
+
+        $sql .= ' ORDER BY u.full_name ASC';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
         $fiches = $stmt->fetchAll();
 
         $entryStmt = $this->db->prepare(
@@ -1098,5 +1107,101 @@ class FrontController extends Controller
 
         $this->auth->logHistory($doctorId, 'ORDONNANCE_ADD', "Ordonnance enregistrée sur la fiche #{$ficheId}");
         return ['success' => true, 'message' => 'Ordonnance et note médicale ajoutées à la fiche.'];
+    }
+
+    // ------------------------------------------------------------------------
+    // RECRUTEMENT DE SECRETAIRE PAR UN MEDECIN (OFFRES & CANDIDATURES)
+    // ------------------------------------------------------------------------
+
+    public function getDoctorSecretaryRecruitment(UserModel $doctor): array
+    {
+        $cabinetLabel = 'Cabinet ' . $doctor->getDisplayName();
+
+        $stmtOff = $this->db->prepare(
+            'SELECT * FROM clinic_offers WHERE clinic_name = :cname ORDER BY id DESC'
+        );
+        $stmtOff->execute([':cname' => $cabinetLabel]);
+        $offers = [];
+        foreach ($stmtOff->fetchAll() as $row) {
+            $offers[] = ClinicOfferModel::fromArray($row);
+        }
+
+        $stmtCand = $this->db->prepare(
+            'SELECT c.*, o.title AS offer_title, o.clinic_name
+             FROM candidatures c
+             INNER JOIN clinic_offers o ON o.id = c.offer_id
+             WHERE o.clinic_name = :cname
+             ORDER BY c.id DESC'
+        );
+        $stmtCand->execute([':cname' => $cabinetLabel]);
+        $candidatures = [];
+        foreach ($stmtCand->fetchAll() as $row) {
+            $candidatures[] = CandidatureModel::fromArray($row);
+        }
+
+        return ['offers' => $offers, 'candidatures' => $candidatures];
+    }
+
+    public function createSecretaryOfferByDoctor(UserModel $doctor, array $post): array
+    {
+        $cabinetLabel = 'Cabinet ' . $doctor->getDisplayName();
+        $title = trim((string) ($post['title'] ?? 'Secrétaire Médicale'));
+        $contract = trim((string) ($post['contract_type'] ?? 'CDI'));
+        $salary = trim((string) ($post['salary_range'] ?? ''));
+        $desc = trim((string) ($post['description'] ?? ''));
+
+        $errors = [];
+        if (mb_strlen($title) < 4) {
+            $errors[] = 'L\'intitulé du poste est requis (min 4 caractères).';
+        }
+        if (mb_strlen($desc) < 10) {
+            $errors[] = 'La description du poste est requise (min 10 caractères).';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO clinic_offers (clinic_name, title, specialty, governorate, contract_type, salary_range, description, status)
+             VALUES (:cname, :title, :spec, :gov, :contract, :salary, :desc, :status)'
+        );
+        $stmt->execute([
+            ':cname'    => $cabinetLabel,
+            ':title'    => $title,
+            ':spec'     => 'Secrétariat Médical',
+            ':gov'      => $doctor->getGovernorate(),
+            ':contract' => $contract !== '' ? $contract : 'CDI',
+            ':salary'   => $salary,
+            ':desc'     => $desc,
+            ':status'   => 'open',
+        ]);
+
+        $this->auth->logHistory($doctor->getId(), 'SEC_OFFER_CREATE', "Offre recrutement secrétaire publiée : {$title}");
+        return ['success' => true, 'message' => 'Offre de recrutement publiée ! Les candidats peuvent désormais postuler depuis la page Offres.'];
+    }
+
+    public function hireSecretaryFromCandidature(UserModel $doctor, int $candidatureId): array
+    {
+        $cabinetLabel = 'Cabinet ' . $doctor->getDisplayName();
+        $stmt = $this->db->prepare(
+            'SELECT c.id, c.user_id, c.applicant_name
+             FROM candidatures c
+             INNER JOIN clinic_offers o ON o.id = c.offer_id
+             WHERE c.id = :cid AND o.clinic_name = :cname'
+        );
+        $stmt->execute([':cid' => $candidatureId, ':cname' => $cabinetLabel]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return ['success' => false, 'errors' => ['Candidature introuvable pour votre cabinet.']];
+        }
+
+        $this->db->prepare("UPDATE candidatures SET status = 'accepted' WHERE id = :cid")
+            ->execute([':cid' => $candidatureId]);
+
+        $this->db->prepare("UPDATE users SET role = 'secretary', employer_doctor_id = :did WHERE id = :uid AND role IN ('user', 'secretary')")
+            ->execute([':did' => $doctor->getId(), ':uid' => (int) $row['user_id']]);
+
+        $this->auth->logHistory($doctor->getId(), 'SEC_HIRED', 'Secrétaire recrutée : ' . (string) $row['applicant_name']);
+        return ['success' => true, 'message' => (string) $row['applicant_name'] . ' a été recrutée et rattachée comme secrétaire de votre cabinet !'];
     }
 }

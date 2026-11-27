@@ -34,23 +34,16 @@ $homeAction = match ($displayRole) {
         <nav id="primary-nav-links" class="nav-links" aria-label="Navigation principale">
             <?php if ($isLogged): ?>
                 <?php if ($displayRole === 'doctor'): ?>
-                    <?php $docTab = (string) ($_GET['tab'] ?? 'agenda'); ?>
-                    <a href="index.php?action=doctor_space&tab=agenda" class="nav-link <?= ($currentPage === 'doctor_space' && $docTab === 'agenda') ? 'active' : '' ?>">
-                        <i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Mon Cabinet
+                    <a href="index.php?action=doctor_space" class="nav-link <?= navActive('doctor_space', $currentPage) ?>" <?= $currentPage === 'doctor_space' ? 'aria-current="page"' : '' ?>>
+                        <i class="fa-solid fa-stethoscope" aria-hidden="true"></i> Mon Cabinet
                     </a>
-                    <a href="index.php?action=doctor_space&tab=fiches" class="nav-link <?= ($currentPage === 'doctor_space' && $docTab === 'fiches') ? 'active' : '' ?>">
-                        <i class="fa-solid fa-folder-medical" aria-hidden="true"></i> Fiches Patients
-                    </a>
-                    <a href="index.php?action=doctor_space&tab=secretary" class="nav-link <?= ($currentPage === 'doctor_space' && $docTab === 'secretary') ? 'active' : '' ?>">
-                        <i class="fa-solid fa-user-tie" aria-hidden="true"></i> Ma Secrétaire
-                    </a>
-                    <a href="index.php?action=directory" class="nav-link <?= navActive('directory', $currentPage) ?>" title="Utiliser Rendezvouya en tant que patient">
+                    <a href="index.php?action=directory" class="nav-link <?= navActive('directory', $currentPage) ?>" <?= $currentPage === 'directory' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-user-doctor" aria-hidden="true"></i> Espace Patient
                     </a>
-                    <a href="index.php?action=user_space" class="nav-link <?= navActive('user_space', $currentPage) ?>" title="Mes rendez-vous personnels en tant que patient">
+                    <a href="index.php?action=user_space" class="nav-link <?= navActive('user_space', $currentPage) ?>" <?= $currentPage === 'user_space' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Mes RDV Perso
                     </a>
-                    <a href="index.php?action=offers" class="nav-link <?= navActive('offers', $currentPage) ?>">
+                    <a href="index.php?action=offers" class="nav-link <?= navActive('offers', $currentPage) ?>" <?= $currentPage === 'offers' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-hospital" aria-hidden="true"></i> Offres
                     </a>
                 <?php elseif ($displayRole === 'secretary'): ?>

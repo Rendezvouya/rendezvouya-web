@@ -643,22 +643,50 @@ switch ($action) {
         if (!in_array($tab, ['agenda', 'fiches', 'secretary'], true)) {
             $tab = 'agenda';
         }
+        $ficheSearch = trim((string) ($_GET['fq'] ?? ''));
+        $selectedFicheId = (int) ($_GET['fiche_id'] ?? 0);
+        $secRecruit = $front->getDoctorSecretaryRecruitment($doctor);
+
         $front->render('doctor_space', [
-            'pageTitle'     => 'Mon Cabinet Médecin — Rendezvouya',
-            'currentPage'   => 'doctor_space',
-            'doctorTab'     => $tab,
-            'csrfToken'     => $csrfToken,
-            'cartCount'     => $cartCount,
-            'doctor'        => $doctor,
-            'appointments'  => $front->getUserAppointments($uid, 'doctor'),
-            'secretaries'   => $auth->getDoctorSecretaries($uid),
-            'cabinetFiches' => $front->getCabinetFiches($uid),
-            'patientsList'  => $front->getSelectablePatientsForCabinet($uid),
-            'bloodGroups'   => AuthController::ALLOWED_BLOOD_GROUPS,
-            'calendarMonth' => $month,
-            'flashSuccess'  => $flashSuccess,
-            'errors'        => $flashErrors,
+            'pageTitle'             => 'Mon Cabinet Médecin — Rendezvouya',
+            'currentPage'           => 'doctor_space',
+            'doctorTab'             => $tab,
+            'csrfToken'             => $csrfToken,
+            'cartCount'             => $cartCount,
+            'doctor'                => $doctor,
+            'appointments'          => $front->getUserAppointments($uid, 'doctor'),
+            'secretaries'           => $auth->getDoctorSecretaries($uid),
+            'cabinetFiches'         => $front->getCabinetFiches($uid, $ficheSearch),
+            'ficheSearch'           => $ficheSearch,
+            'selectedFicheId'       => $selectedFicheId,
+            'secretaryOffers'       => $secRecruit['offers'],
+            'secretaryCandidatures' => $secRecruit['candidatures'],
+            'patientsList'          => $front->getSelectablePatientsForCabinet($uid),
+            'bloodGroups'           => AuthController::ALLOWED_BLOOD_GROUPS,
+            'calendarMonth'         => $month,
+            'flashSuccess'          => $flashSuccess,
+            'errors'                => $flashErrors,
         ], 'layout');
+        break;
+
+    case 'doctor_secretary_offer_create':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $doctor = $auth->findById((int) $_SESSION['user_id']);
+            $res = $front->createSecretaryOfferByDoctor($doctor, $_POST);
+            $redirectWithFlash('index.php?action=doctor_space&tab=secretary', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=secretary');
+        break;
+
+    case 'doctor_hire_secretary':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $doctor = $auth->findById((int) $_SESSION['user_id']);
+            $res = $front->hireSecretaryFromCandidature($doctor, (int) ($_POST['candidature_id'] ?? 0));
+            $redirectWithFlash('index.php?action=doctor_space&tab=secretary', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=secretary');
         break;
 
     case 'doctor_rdv_status':
