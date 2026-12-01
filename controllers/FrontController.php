@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/ai_client.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/../models/AppointmentModel.php';
 require_once __DIR__ . '/../models/ClinicOfferModel.php';
@@ -734,33 +735,50 @@ class FrontController extends Controller
 
         $lower = mb_strtolower($symptoms, 'UTF-8');
 
-        // Détection d'urgence vitale (SAMU 190 Tunisie)
-        $isEmergency = preg_match('/(douleur\s*thoracique|oppression|perte\s*de\s*connaissance|paralysie|avc|détresse\s*respiratoire|saignement\s*abondant|étouffement|chest\s*pain|sadr)/ui', $lower) === 1;
+        // Détection de sécurité d'urgence vitale (SAMU 190 Tunisie) — toujours évaluée
+        $regexEmergency = preg_match('/(douleur\s*thoracique|oppression|perte\s*de\s*connaissance|paralysie|avc|détresse\s*respiratoire|saignement\s*abondant|étouffement|chest\s*pain|sadr)/ui', $lower) === 1;
 
-        // Cartographie Symptômes -> Spécialité Médicale
-        $specialty = 'Médecine Générale';
-        $guidance = 'Votre profil de symptômes oriente vers un Médecin Généraliste (médecin de famille) pour un bilan complet de première ligne.';
+        // 1. Tentative d'analyse via Gemini API (si GEMINI_API_KEY est configurée)
+        $allowedSpecialties = array_keys($this->getMedSpecialtyCatalog());
+        $geminiResult = AiClient::triageSymptoms($symptoms, $ageGroup, $allowedSpecialties);
 
-        if (preg_match('/(cœur|coeur|poitrine|tension|palpitation|essoufflement|tachycardie|hypertension|cardio|9alb)/ui', $lower)) {
-            $specialty = 'Cardiologie';
-            $guidance = 'Vos symptômes évoquent un besoin d\'évaluation cardiovasculaire (ECG, mesure tensionnelle, échocardiographie). Consultez un Cardiologue rapidement.';
-        } elseif ($ageGroup === 'child' || preg_match('/(bébé|bebe|enfant|nourrisson|vaccin|pédiatr|sgir|radhi3)/ui', $lower)) {
-            $specialty = 'Pédiatrie';
-            $guidance = 'Compte tenu de l\'âge pédiatrique, un Pédiatre est le spécialiste le plus adapté pour l\'examen clinique et le suivi du carnet de santé.';
-        } elseif (preg_match('/(peau|bouton|eczéma|eczema|démangeaison|allergie|tache|acné|psoriasis|chute\s*de\s*cheveux|jeld)/ui', $lower)) {
-            $specialty = 'Dermatologie';
-            $guidance = 'Les signes cutanés nécessitent l\'avis d\'un Dermatologue (dermatoscopie, bilan allergique et prescription topique adaptée).';
-        } elseif (preg_match('/(œil|oeil|yeux|vision|vue|flou|lunette|myopie|larmoiement|3in)/ui', $lower)) {
-            $specialty = 'Ophtalmologie';
-            $guidance = 'Pour les troubles visuels ou oculaires, consultez un Ophtalmologue pour un examen de réfraction et contrôle du fond d\'œil.';
-        } elseif (preg_match('/(oreille|otite|sinus|gorge|angine|nez|vertige|acouphène|audition|wedhn)/ui', $lower)) {
-            $specialty = 'ORL';
-            $guidance = 'Les douleurs d\'oreille, sinus, gorge ou vertiges relèvent d\'un médecin ORL (Oto-Rhino-Laryngologiste).';
-        }
+        if ($geminiResult !== null) {
+            $aiSource = 'gemini';
+            $specialty = $geminiResult['specialty'];
+            $isEmergency = $geminiResult['is_emergency'] || $regexEmergency;
+            $urgencyBadge = $isEmergency ? 'URGENCE — Appelez le SAMU 190' : $geminiResult['urgency_badge'];
+            $guidance = $geminiResult['guidance'];
+            if ($isEmergency && stripos($guidance, '190') === false) {
+                $guidance = 'ALERTE URGENCE : Contactez immédiatement le SAMU 190 ou rendez-vous aux urgences les plus proches. ' . $guidance;
+            }
+        } else {
+            // 2. Repli automatique sur le moteur de règles hors-ligne
+            $aiSource = 'rules';
+            $isEmergency = $regexEmergency;
+            $specialty = 'Médecine Générale';
+            $guidance = 'Votre profil de symptômes oriente vers un Médecin Généraliste (médecin de famille) pour un bilan complet de première ligne.';
 
-        $urgencyBadge = $isEmergency ? 'URGENCE — Appelez le SAMU 190' : 'Orientation : ' . $specialty;
-        if ($isEmergency) {
-            $guidance = 'ALERTE URGENCE : En cas de douleur thoracique intense, paralysie ou détresse respiratoire, contactez immédiatement le SAMU 190 ou rendez-vous aux urgences les plus proches. ' . $guidance;
+            if (preg_match('/(cœur|coeur|poitrine|tension|palpitation|essoufflement|tachycardie|hypertension|cardio|9alb)/ui', $lower)) {
+                $specialty = 'Cardiologie';
+                $guidance = 'Vos symptômes évoquent un besoin d\'évaluation cardiovasculaire (ECG, mesure tensionnelle, échocardiographie). Consultez un Cardiologue rapidement.';
+            } elseif ($ageGroup === 'child' || preg_match('/(bébé|bebe|enfant|nourrisson|vaccin|pédiatr|sgir|radhi3)/ui', $lower)) {
+                $specialty = 'Pédiatrie';
+                $guidance = 'Compte tenu de l\'âge pédiatrique, un Pédiatre est le spécialiste le plus adapté pour l\'examen clinique et le suivi du carnet de santé.';
+            } elseif (preg_match('/(peau|bouton|eczéma|eczema|démangeaison|allergie|tache|acné|psoriasis|chute\s*de\s*cheveux|jeld)/ui', $lower)) {
+                $specialty = 'Dermatologie';
+                $guidance = 'Les signes cutanés nécessitent l\'avis d\'un Dermatologue (dermatoscopie, bilan allergique et prescription topique adaptée).';
+            } elseif (preg_match('/(œil|oeil|yeux|vision|vue|flou|lunette|myopie|larmoiement|3in)/ui', $lower)) {
+                $specialty = 'Ophtalmologie';
+                $guidance = 'Pour les troubles visuels ou oculaires, consultez un Ophtalmologue pour un examen de réfraction et contrôle du fond d\'œil.';
+            } elseif (preg_match('/(oreille|otite|sinus|gorge|angine|nez|vertige|acouphène|audition|wedhn)/ui', $lower)) {
+                $specialty = 'ORL';
+                $guidance = 'Les douleurs d\'oreille, sinus, gorge ou vertiges relèvent d\'un médecin ORL (Oto-Rhino-Laryngologiste).';
+            }
+
+            $urgencyBadge = $isEmergency ? 'URGENCE — Appelez le SAMU 190' : 'Orientation : ' . $specialty;
+            if ($isEmergency) {
+                $guidance = 'ALERTE URGENCE : En cas de douleur thoracique intense, paralysie ou détresse respiratoire, contactez immédiatement le SAMU 190 ou rendez-vous aux urgences les plus proches. ' . $guidance;
+            }
         }
 
         $matchingDoctors = $this->getDoctors($specialty);
@@ -783,10 +801,11 @@ class FrontController extends Controller
             ':guide' => $guidance,
         ]);
 
-        $this->auth->logHistory($userId, 'AI_TRIAGE', "Orientation IA : {$specialty} ({$recommendedDocName})");
+        $this->auth->logHistory($userId, 'AI_TRIAGE', "Orientation IA ({$aiSource}) : {$specialty} ({$recommendedDocName})");
 
         return [
             'success'               => true,
+            'ai_source'             => $aiSource,
             'is_emergency'          => $isEmergency,
             'recommended_specialty' => $specialty,
             'recommended_doctor'    => $recommendedDocName,

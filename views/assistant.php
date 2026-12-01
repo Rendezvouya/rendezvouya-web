@@ -50,6 +50,11 @@ $errors = $errors ?? [];
             <div class="alert <?= !empty($aiResult['is_emergency']) ? 'alert-danger' : 'alert-info' ?>">
                 <strong><?= $e($aiResult['urgency_badge'] ?? '') ?></strong>
             </div>
+            <p>
+                <span class="badge <?= ($aiResult['ai_source'] ?? '') === 'gemini' ? 'badge-success' : 'badge-info' ?>">
+                    <?= ($aiResult['ai_source'] ?? '') === 'gemini' ? 'Propulsé par Gemini IA' : 'Mode hors-ligne (moteur de règles)' ?>
+                </span>
+            </p>
             <p><strong>Spécialité recommandée :</strong> <?= $e($aiResult['recommended_specialty'] ?? '') ?></p>
             <p><strong>Médecin suggéré :</strong> <?= $e($aiResult['recommended_doctor'] ?? '') ?></p>
             <p class="muted"><?= $e($aiResult['guidance'] ?? '') ?></p>
