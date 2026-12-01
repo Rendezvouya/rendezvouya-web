@@ -1,1 +1,4 @@
 .obsidian/
+config/secrets.php
+.env
+uploads/

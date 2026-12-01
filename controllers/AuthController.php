@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../config/mailer.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/Controller.php';
 
@@ -122,6 +124,64 @@ class AuthController extends Controller
         return hash_equals($sessionToken, $token);
     }
 
+    /**
+     * Vérification serveur Cloudflare Turnstile (Siteverify).
+     * Fail-closed si TURNSTILE_SECRET est configuré.
+     */
+    public function verifyTurnstile(?string $token, string $expectedAction): bool
+    {
+        $secret = app_env('TURNSTILE_SECRET', '');
+        if ($secret === '') {
+            return true;
+        }
+        if (!is_string($token) || $token === '' || strlen($token) > 2048) {
+            return false;
+        }
+
+        $clientIp = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? ($_SERVER['REMOTE_ADDR'] ?? ''));
+        $payload = http_build_query([
+            'secret'   => $secret,
+            'response' => $token,
+            'remoteip' => $clientIp,
+        ]);
+
+        $raw = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init('https://challenges.cloudflare.com/turnstile/v0/siteverify');
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => $payload,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 8,
+                CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
+            ]);
+            $raw = curl_exec($ch);
+            curl_close($ch);
+        } else {
+            $ctx = stream_context_create([
+                'http' => [
+                    'method'  => 'POST',
+                    'header'  => "Content-Type: application/x-www-form-urlencoded\r\n",
+                    'content' => $payload,
+                    'timeout' => 8,
+                ],
+            ]);
+            $raw = @file_get_contents('https://challenges.cloudflare.com/turnstile/v0/siteverify', false, $ctx);
+        }
+
+        if (!is_string($raw) || $raw === '') {
+            return false;
+        }
+        $data = json_decode($raw, true);
+        if (!is_array($data) || empty($data['success'])) {
+            return false;
+        }
+        if ($expectedAction !== '' && isset($data['action']) && $data['action'] !== '' && $data['action'] !== $expectedAction) {
+            return false;
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------------------
     // INSCRIPTION, CONNEXION & DÉCONNEXION
     // ------------------------------------------------------------------------
@@ -134,6 +194,9 @@ class AuthController extends Controller
     public function register(array $post): array
     {
         $errors = [];
+        if (!$this->verifyTurnstile(is_string($post['cf-turnstile-response'] ?? null) ? $post['cf-turnstile-response'] : null, 'register')) {
+            $errors[] = 'Vérification anti-bot Cloudflare Turnstile échouée. Veuillez réessayer.';
+        }
         $username = trim((string) ($post['username'] ?? ''));
         $fullName = trim((string) ($post['full_name'] ?? ''));
         $email = trim((string) ($post['email'] ?? ''));
@@ -246,6 +309,14 @@ class AuthController extends Controller
     {
         $email = trim((string) ($post['email'] ?? ''));
 
+        if (!$this->verifyTurnstile(is_string($post['cf-turnstile-response'] ?? null) ? $post['cf-turnstile-response'] : null, 'forgot_password')) {
+            return [
+                'success' => false,
+                'errors'  => ['Vérification anti-bot Cloudflare Turnstile échouée. Veuillez réessayer.'],
+                'old'     => ['email' => $email],
+            ];
+        }
+
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return [
                 'success' => false,
@@ -256,6 +327,40 @@ class AuthController extends Controller
 
         $user = $this->findByEmail($email);
         if ($user !== null) {
+            $rawToken = bin2hex(random_bytes(32));
+            $tokenHash = hash('sha256', $rawToken);
+            $expiresAt = date('Y-m-d H:i:s', time() + 3600);
+
+            $stmt = $this->db->prepare(
+                'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (:uid, :hash, :exp)'
+            );
+            $stmt->execute([
+                ':uid'  => $user->getId(),
+                ':hash' => $tokenHash,
+                ':exp'  => $expiresAt,
+            ]);
+
+            $resetUrl = app_base_url() . '/index.php?action=reset_password&token=' . urlencode($rawToken);
+            $safeName = htmlspecialchars($user->getDisplayName(), ENT_QUOTES, 'UTF-8');
+            $safeUrl = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+            $html = "
+                <div style=\"font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:10px;\">
+                    <h2 style=\"color:#b91c1c;margin-top:0;\">Rendezvouya — Réinitialisation de mot de passe</h2>
+                    <p>Bonjour <strong>{$safeName}</strong>,</p>
+                    <p>Vous avez demandé à réinitialiser votre mot de passe. Cliquez sur le bouton ci-dessous (valable 1 heure) :</p>
+                    <p style=\"margin:24px 0;\">
+                        <a href=\"{$safeUrl}\" style=\"background:#b91c1c;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600;display:inline-block;\">
+                            Réinitialiser mon mot de passe
+                        </a>
+                    </p>
+                    <p style=\"font-size:12px;color:#64748b;\">Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet email.</p>
+                </div>";
+
+            $mailRes = Mailer::sendHtml($email, 'Réinitialisation de votre mot de passe — Rendezvouya', $html);
+            if (empty($mailRes['sent'])) {
+                error_log('SMTP reset email failed: ' . ($mailRes['error'] ?? 'unknown'));
+            }
+
             $this->logHistory(
                 $user->getId(),
                 'PASSWORD_RESET_REQUEST',
@@ -266,14 +371,71 @@ class AuthController extends Controller
         return [
             'success' => true,
             'email'   => $email,
-            'message' => "Un email de confirmation et de réinitialisation du mot de passe a été envoyé à l'adresse « {$email} ». Veuillez vérifier votre boîte de réception.",
+            'message' => "Si un compte existe pour « {$email} », un email contenant le lien de réinitialisation (valable 1 heure) vient d'être envoyé.",
         ];
+    }
+
+    public function isValidResetToken(string $rawToken): bool
+    {
+        if (strlen($rawToken) < 32) {
+            return false;
+        }
+        $stmt = $this->db->prepare(
+            'SELECT id FROM password_resets WHERE token_hash = :hash AND used_at IS NULL AND expires_at > NOW() LIMIT 1'
+        );
+        $stmt->execute([':hash' => hash('sha256', $rawToken)]);
+        return (bool) $stmt->fetch();
+    }
+
+    public function resetPasswordWithToken(string $rawToken, array $post): array
+    {
+        $password = (string) ($post['password'] ?? '');
+        $confirm = (string) ($post['password_confirm'] ?? '');
+        $errors = [];
+
+        if (strlen($password) < 8) {
+            $errors[] = 'Le nouveau mot de passe doit contenir au moins 8 caractères.';
+        }
+        if ($password !== $confirm) {
+            $errors[] = 'Les deux mots de passe ne correspondent pas.';
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT id, user_id FROM password_resets WHERE token_hash = :hash AND used_at IS NULL AND expires_at > NOW() LIMIT 1'
+        );
+        $stmt->execute([':hash' => hash('sha256', $rawToken)]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            $errors[] = 'Lien de réinitialisation invalide ou expiré.';
+        }
+
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $this->db->prepare('UPDATE users SET password = :pw WHERE id = :uid')
+            ->execute([':pw' => password_hash($password, PASSWORD_DEFAULT), ':uid' => (int) $row['user_id']]);
+
+        $this->db->prepare('UPDATE password_resets SET used_at = NOW() WHERE id = :id')
+            ->execute([':id' => (int) $row['id']]);
+
+        $this->logHistory((int) $row['user_id'], 'PASSWORD_RESET_DONE', 'Mot de passe réinitialisé via lien email SMTP');
+        return ['success' => true, 'message' => 'Votre mot de passe a été modifié. Vous pouvez vous connecter.'];
     }
 
     public function login(array $post): array
     {
         $email = trim((string) ($post['email'] ?? ''));
         $password = (string) ($post['password'] ?? '');
+
+        if (!$this->verifyTurnstile(is_string($post['cf-turnstile-response'] ?? null) ? $post['cf-turnstile-response'] : null, 'login')) {
+            return [
+                'success' => false,
+                'errors'  => ['Vérification anti-bot Cloudflare Turnstile échouée. Veuillez réessayer.'],
+                'old'     => ['email' => $email],
+            ];
+        }
 
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
             return [

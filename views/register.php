@@ -174,6 +174,10 @@ $selectedSpec = (string) ($old['specialty'] ?? '');
                 </div>
             </div>
 
+            <?php if (!empty($turnstileSiteKey)): ?>
+                <div class="cf-turnstile" data-sitekey="<?= $e($turnstileSiteKey) ?>" data-action="register"></div>
+            <?php endif; ?>
+
             <button type="submit" class="btn btn-primary btn-block">Créer mon compte</button>
         </form>
 

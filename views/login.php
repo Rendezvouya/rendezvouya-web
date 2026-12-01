@@ -71,6 +71,10 @@ $loggedOut = isset($_GET['logout']);
                 <small class="field-error" aria-live="polite"></small>
             </div>
 
+            <?php if (!empty($turnstileSiteKey)): ?>
+                <div class="cf-turnstile" data-sitekey="<?= $e($turnstileSiteKey) ?>" data-action="login"></div>
+            <?php endif; ?>
+
             <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
         </form>
 

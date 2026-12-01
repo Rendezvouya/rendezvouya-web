@@ -21,7 +21,7 @@ session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; script-src 'self' https://unpkg.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com;");
+header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; script-src 'self' https://unpkg.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com;");
 
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/FrontController.php';
@@ -126,13 +126,14 @@ switch ($action) {
             $old = $res['old'] ?? [];
         }
         $auth->render('login', [
-            'pageTitle'    => 'Connexion — Rendezvouya MVC',
-            'currentPage'  => 'login',
-            'csrfToken'    => $csrfToken,
-            'cartCount'    => $cartCount,
-            'errors'       => $errors,
-            'old'          => $old,
-            'flashSuccess' => $flashSuccess,
+            'pageTitle'        => 'Connexion — Rendezvouya MVC',
+            'currentPage'      => 'login',
+            'csrfToken'        => $csrfToken,
+            'cartCount'        => $cartCount,
+            'turnstileSiteKey' => app_env('TURNSTILE_SITE_KEY', ''),
+            'errors'           => $errors,
+            'old'              => $old,
+            'flashSuccess'     => $flashSuccess,
         ], 'layout');
         break;
 
@@ -156,13 +157,37 @@ switch ($action) {
             }
         }
         $auth->render('forgot_password', [
-            'pageTitle'    => 'Mot de passe oublié — Rendezvouya MVC',
-            'currentPage'  => 'login',
-            'csrfToken'    => $csrfToken,
-            'cartCount'    => $cartCount,
-            'errors'       => $errors,
-            'old'          => $old,
-            'resetMessage' => $resetMessage,
+            'pageTitle'        => 'Mot de passe oublié — Rendezvouya MVC',
+            'currentPage'      => 'login',
+            'csrfToken'        => $csrfToken,
+            'cartCount'        => $cartCount,
+            'turnstileSiteKey' => app_env('TURNSTILE_SITE_KEY', ''),
+            'errors'           => $errors,
+            'old'              => $old,
+            'resetMessage'     => $resetMessage,
+        ], 'layout');
+        break;
+
+    case 'reset_password':
+        $token = trim((string) ($_POST['token'] ?? ($_GET['token'] ?? '')));
+        $errors = [];
+        if ($method === 'POST') {
+            $res = $auth->resetPasswordWithToken($token, $_POST);
+            if (!empty($res['success'])) {
+                $_SESSION['flash_success'] = (string) ($res['message'] ?? 'Mot de passe mis à jour.');
+                header('Location: index.php?action=login');
+                exit;
+            }
+            $errors = $res['errors'] ?? ['Impossible de réinitialiser le mot de passe.'];
+        }
+        $auth->render('reset_password', [
+            'pageTitle'   => 'Nouveau mot de passe — Rendezvouya',
+            'currentPage' => 'login',
+            'csrfToken'   => $csrfToken,
+            'cartCount'   => $cartCount,
+            'token'       => $token,
+            'tokenValid'  => $auth->isValidResetToken($token),
+            'errors'      => $errors,
         ], 'layout');
         break;
 
@@ -183,15 +208,16 @@ switch ($action) {
             $old = $res['old'] ?? [];
         }
         $auth->render('register', [
-            'pageTitle'    => 'Inscription Sécurisée — Rendezvouya MVC',
-            'currentPage'  => 'register',
-            'csrfToken'    => $csrfToken,
-            'cartCount'    => $cartCount,
-            'errors'       => $errors,
-            'old'          => $old,
-            'governorates' => AuthController::ALLOWED_GOVERNORATES,
-            'specialties'  => array_keys($front->getMedSpecialtyCatalog()),
-            'doctorTitles' => AuthController::ALLOWED_DOCTOR_TITLES,
+            'pageTitle'        => 'Inscription Sécurisée — Rendezvouya MVC',
+            'currentPage'      => 'register',
+            'csrfToken'        => $csrfToken,
+            'cartCount'        => $cartCount,
+            'turnstileSiteKey' => app_env('TURNSTILE_SITE_KEY', ''),
+            'errors'           => $errors,
+            'old'              => $old,
+            'governorates'     => AuthController::ALLOWED_GOVERNORATES,
+            'specialties'      => array_keys($front->getMedSpecialtyCatalog()),
+            'doctorTitles'     => AuthController::ALLOWED_DOCTOR_TITLES,
         ], 'layout');
         break;
 

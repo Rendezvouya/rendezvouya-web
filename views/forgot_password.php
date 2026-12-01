@@ -45,6 +45,10 @@ $resetMessage = $resetMessage ?? '';
                 <small class="field-error" aria-live="polite"></small>
             </div>
 
+            <?php if (!empty($turnstileSiteKey)): ?>
+                <div class="cf-turnstile" data-sitekey="<?= $e($turnstileSiteKey) ?>" data-action="forgot_password"></div>
+            <?php endif; ?>
+
             <button type="submit" class="btn btn-primary btn-block">Envoyer l'email de confirmation</button>
         </form>
 
