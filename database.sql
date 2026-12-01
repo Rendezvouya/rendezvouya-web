@@ -308,10 +308,10 @@ INSERT INTO `product_categories` (`id`, `name`, `slug`, `description`) VALUES
 (3, 'Premiers Secours & Orthopédie', 'secours-orthopedie', 'Trousses d urgence, attelles et matériel de maintien');
 
 INSERT INTO `products` (`category_id`, `name`, `sku`, `price_tnd`, `stock`, `cnam_reimbursable`, `description`) VALUES
-(1, 'Tensiomètre Électronique Brassard Omron M2', 'RDV-TEN-01', 165.00, 18, 1, 'Mesure automatique précise avec détection des battements irréguliers.'),
-(1, 'Oxymètre de Pouls Digital SpO2', 'RDV-OXY-02', 68.00, 35, 0, 'Mesure rapide du taux d oxygène sanguin et de la fréquence cardiaque.'),
-(2, 'Nébuliseur Aérosol Familial Silencieux', 'RDV-NEB-03', 142.00, 12, 1, 'Livré avec masque adulte, masque enfant et embout buccal.'),
-(3, 'Trousse Premiers Secours Complète 45 Pièces', 'RDV-SEC-04', 49.50, 40, 0, 'Bandages stériles, antiseptique, ciseaux médicaux et couverture de survie.');
+(1, 'Tensiomètre Électronique Brassard Omron M2', 'STK-TEN-01', 165.00, 18, 1, 'Mesure automatique précise avec détection des battements irréguliers.'),
+(1, 'Oxymètre de Pouls Digital SpO2', 'STK-OXY-02', 68.00, 35, 0, 'Mesure rapide du taux d oxygène sanguin et de la fréquence cardiaque.'),
+(2, 'Nébuliseur Aérosol Familial Silencieux', 'STK-NEB-03', 142.00, 12, 1, 'Livré avec masque adulte, masque enfant et embout buccal.'),
+(3, 'Trousse Premiers Secours Complète 45 Pièces', 'STK-SEC-04', 49.50, 40, 0, 'Bandages stériles, antiseptique, ciseaux médicaux et couverture de survie.');
 
 INSERT INTO `orders` (`user_id`, `customer_name`, `customer_phone`, `governorate`, `delivery_address`, `payment_method`, `card_holder`, `card_last4`, `total_tnd`, `status`, `items_summary`) VALUES
 (2, 'Youssef Ben Ali', '22345678', 'Tunis', '14 Avenue Habib Bourguiba, Tunis', 'card', 'YOUSSEF BEN ALI', '4242', 165.00, 'paid', '1x Tensiomètre Électronique Brassard Omron M2');

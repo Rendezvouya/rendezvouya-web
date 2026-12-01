@@ -19,7 +19,7 @@ Application web de gestion médicale en Tunisie développée en **PHP 8.2+**, ar
 ## 2. Architecture du projet
 
 ```text
-rendezvouya-web/
+Esprit-PW-2A2-2026-rendezvouya/
 ├── index.php                     # Front Controller (?action=...), sessions, CSRF, en-têtes CSP & routage RBAC
 ├── database.sql                  # Schéma MySQL InnoDB (13 tables + données de base UTF-8)
 ├── database_doctors_seed.sql     # Seed des médecins tunisiens (24 gouvernorats)
@@ -104,17 +104,17 @@ Pour personnaliser la base de données, l'envoi SMTP ou Cloudflare Turnstile, co
 
 ### 3. Lancer l'application
 
-- **Serveur PHP intégré (recommandé en dev)** — depuis le dossier `rendezvouya-web` :
+- **Serveur PHP intégré (recommandé en dev)** — depuis le dossier `Esprit-PW-2A2-2026-rendezvouya` :
   ```bash
   php -S 127.0.0.1:8090
   ```
   Puis ouvrir : **`http://127.0.0.1:8090`**
 
 - **Via Apache (XAMPP)** :
-  Placer le dossier dans `C:\xampp\htdocs\rendezvouya-web`, démarrer **Apache** dans XAMPP et ouvrir : **`http://localhost/rendezvouya-web/`**
+  Placer le dossier dans `C:\xampp\htdocs\Esprit-PW-2A2-2026-rendezvouya`, démarrer **Apache** dans XAMPP et ouvrir : **`http://localhost/Esprit-PW-2A2-2026-rendezvouya/`**
 
 - **Via Docker** :
   ```bash
-  docker build -t rendezvouya-web .
-  docker run -p 8080:8080 --env-file .env rendezvouya-web
+  docker build -t esprit-pw-2a2-2026-rendezvouya .
+  docker run -p 8080:8080 --env-file .env esprit-pw-2a2-2026-rendezvouya
   ```

@@ -2,7 +2,7 @@
 
 **Encadrante :** Mme IBN ELFEKIH Oumeima  
 **Projet :** Rendezvouya — Plateforme Médicale Tunisienne (PHP 8+ MVC / POO / PDO MySQL)  
-**Équipe GitHub :** `Rendezvouya/rendezvouya-web` (`Mostfa2006-dev`, `amenallahouaja-sudo`, `MohammedFirasOuaja`, `el3ch`)
+**Équipe GitHub :** `Rendezvouya/Esprit-PW-2A2-2026-rendezvouya` (`Mostfa2006-dev`, `amenallahouaja-sudo`, `MohammedFirasOuaja`, `el3ch`)
 
 ---
 
@@ -56,4 +56,4 @@ Chaque binôme d'entités est relié par clé étrangère (`FOREIGN KEY ... ON D
 - [x] **POO stricte** : `declare(strict_types=1)`, attributs privés typés, getters/setters, héritage `Controller`.
 - [x] **PDO obligatoire** : Singleton `Database::getConnexion()` + requêtes préparées (`prepare` / `execute`) partout.
 - [x] **Validation PHP + JS** : Double validation sur tous les formulaires + protection CSRF (`hash_equals`) + échappement XSS (`htmlspecialchars`).
-- [x] **Traçabilité Git & GitHub Project Board** : Dépôt d'équipe `Rendezvouya/rendezvouya-web` avec branches individuelles (`team/*`, `develop`, `main`) et Issues structurées pour le suivi Suivi 2.
+- [x] **Traçabilité Git & GitHub Project Board** : Dépôt d'équipe `Rendezvouya/Esprit-PW-2A2-2026-rendezvouya` avec branches individuelles (`team/*`, `develop`, `main`) et Issues structurées pour le suivi Suivi 2.

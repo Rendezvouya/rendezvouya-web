@@ -465,7 +465,7 @@ $flashSuccess = $flashSuccess ?? '';
                 <div class="form-row-2">
                     <div class="form-group">
                         <label>SKU *</label>
-                        <input type="text" name="sku" placeholder="RDV-001" required>
+                        <input type="text" name="sku" placeholder="STK-001" pattern="[Ss][Tt][Kk]-[A-Za-z0-9\-]{2,36}" title="Format attendu : STK-XXX (ex. STK-001)" required>
                         <small class="field-error"></small>
                     </div>
                     <div class="form-group">

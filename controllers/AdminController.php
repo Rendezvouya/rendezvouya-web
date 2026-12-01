@@ -209,8 +209,8 @@ class AdminController extends Controller
         if (mb_strlen($name) < 3) {
             $errors[] = 'Nom du produit requis.';
         }
-        if (!preg_match('/^[A-Z0-9\-]{3,40}$/', $sku)) {
-            $errors[] = 'Référence SKU invalide (lettres majuscules, chiffres, tirets).';
+        if (!preg_match('/^STK-[A-Z0-9\-]{2,36}$/', $sku)) {
+            $errors[] = 'Référence SKU invalide (format attendu : STK-XXX, lettres majuscules, chiffres, tirets).';
         }
         if ($price <= 0) {
             $errors[] = 'Le prix TND doit être positif.';
