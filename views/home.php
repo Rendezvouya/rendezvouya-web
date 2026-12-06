@@ -28,7 +28,7 @@ $initialsFor = static function (string $fullName): string {
         <h1 id="hero-title">Prenez rendez-vous avec un médecin en Tunisie, en quelques clics.</h1>
         <p class="hero-lead">
             <strong>Rendezvouya</strong> connecte patients, médecins (Dr. &amp; Pr.) et cliniques :
-            réservation instantanée, simulateur de remboursement CNAM, assistant symptômes IA et parapharmacie en ligne.
+            réservation instantanée par créneaux, tarifs CNOM réglementés, assistant symptômes IA et parapharmacie en ligne.
         </p>
 
         <form method="GET" action="index.php" class="hero-search" aria-label="Recherche rapide de médecin">
@@ -86,8 +86,8 @@ $initialsFor = static function (string $fullName): string {
                 <span>Gouvernorats couverts</span>
             </div>
             <div class="trust-stat">
-                <strong>CNAM</strong>
-                <span>Simulateur Jaune / Rouge / APCI</span>
+                <strong>CNOM</strong>
+                <span>Tarifs officiels réglementés</span>
             </div>
             <div class="trust-stat">
                 <strong>IA 24/7</strong>
@@ -108,8 +108,8 @@ $initialsFor = static function (string $fullName): string {
     <div class="grid-4">
         <article class="card service-card">
             <div class="service-icon"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i></div>
-            <h3>Rendez-vous &amp; CNAM</h3>
-            <p>Réservez un créneau en ligne et estimez instantanément votre prise en charge CNAM (Carnet Jaune, Rouge ou APCI).</p>
+            <h3>Rendez-vous &amp; Agenda</h3>
+            <p>Réservez un créneau disponible en ligne selon la spécialité du médecin et reprogrammez facilement depuis votre espace.</p>
         </article>
 
         <article class="card service-card">
@@ -202,7 +202,7 @@ $initialsFor = static function (string $fullName): string {
         <article class="card step-card">
             <span class="step-num">03</span>
             <h3>Confirmez &amp; suivez vos RDV</h3>
-            <p>Choisissez votre créneau, consultez votre estimation CNAM et gérez tout depuis votre calendrier personnel.</p>
+            <p>Choisissez votre créneau disponible et gérez ou reprogrammez vos rendez-vous depuis votre calendrier personnel.</p>
         </article>
     </div>
 </section>

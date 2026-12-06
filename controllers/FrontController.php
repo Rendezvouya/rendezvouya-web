@@ -16,7 +16,7 @@ require_once __DIR__ . '/AuthController.php';
 /**
  * FrontController — Orchestration des 6 Modules Front Office Rendezvouya :
  * 1. Espace Utilisateur (Fiche & Historique)
- * 2. Annuaire Med.tn "1-2-3 Ultra-Simple" + Simulateur CNAM + RDV Calendrier
+ * 2. Annuaire Med.tn "1-2-3 Ultra-Simple" + RDV Calendrier
  * 3. Cliniques / Offres / Candidatures
  * 4 & 5. Produits / Catégories / Panier / Paiement Carte & e-Dinar
  * 6. Chat IA Symptômes -> Médecin + Secrétaire IA
@@ -120,27 +120,6 @@ class FrontController extends BaseController
         return $doctors;
     }
 
-    public function simulateCnam(float $fee, string $cardType): array
-    {
-        $fee = max(0.0, $fee);
-        $rate = match ($cardType) {
-            'jaune' => 0.70,
-            'rouge' => 0.90,
-            'apci'  => 1.00,
-            default => 0.00,
-        };
-
-        $reimbursement = round($fee * $rate, 2);
-        $patientPay = round(max(0.0, $fee - $reimbursement), 2);
-
-        return [
-            'fee'           => $fee,
-            'rate_percent'  => (int) round($rate * 100),
-            'reimbursement' => $reimbursement,
-            'patient_pay'   => $patientPay,
-        ];
-    }
-
     /**
      * Durée moyenne officielle d'une consultation selon la spécialité (en minutes).
      * Empêche tout chevauchement de rendez-vous.
@@ -219,7 +198,6 @@ class FrontController extends BaseController
         $date = trim((string) ($post['appointment_date'] ?? ''));
         $time = trim((string) ($post['appointment_time'] ?? ''));
         $reason = trim((string) ($post['visit_reason'] ?? ''));
-        $cnamCard = trim((string) ($post['cnam_card_type'] ?? 'jaune'));
         $notes = trim((string) ($post['notes'] ?? ''));
 
         $doctor = $this->auth->findById($doctorId);
@@ -243,10 +221,6 @@ class FrontController extends BaseController
             $errors[] = 'Veuillez préciser le motif de la consultation (3 à 150 caractères).';
         }
 
-        if (!in_array($cnamCard, ['jaune', 'rouge', 'apci', 'none'], true)) {
-            $cnamCard = 'jaune';
-        }
-
         // Vérifie l'absence de double réservation pour ce médecin sur ce créneau actif
         if (empty($errors)) {
             $check = $this->db->prepare(
@@ -263,11 +237,9 @@ class FrontController extends BaseController
             return ['success' => false, 'errors' => $errors];
         }
 
-        $sim = $this->simulateCnam($doctor->getConsultationFee(), $cnamCard);
-
         $stmt = $this->db->prepare(
             "INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, visit_reason, cnam_card_type, estimated_reimbursement, patient_pay_rest, status, notes)
-             VALUES (:patient_id, :doctor_id, :dt, :tm, :reason, :card, :reimb, :rest, 'confirmed', :notes)"
+             VALUES (:patient_id, :doctor_id, :dt, :tm, :reason, 'none', 0.00, :rest, 'confirmed', :notes)"
         );
         $stmt->execute([
             ':patient_id' => $patientId,
@@ -275,9 +247,7 @@ class FrontController extends BaseController
             ':dt'         => $date,
             ':tm'         => $time,
             ':reason'     => $reason,
-            ':card'       => $cnamCard,
-            ':reimb'      => $sim['reimbursement'],
-            ':rest'       => $sim['patient_pay'],
+            ':rest'       => $doctor->getConsultationFee(),
             ':notes'      => $notes,
         ]);
 
@@ -296,22 +266,30 @@ class FrontController extends BaseController
         $time = trim((string) ($post['appointment_time'] ?? ''));
         $reason = trim((string) ($post['visit_reason'] ?? ''));
 
-        $allowedSlots = ['08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d')) {
             return ['success' => false, 'errors' => ['La nouvelle date doit être aujourd\'hui ou future.']];
-        }
-        if (!in_array($time, $allowedSlots, true)) {
-            return ['success' => false, 'errors' => ['Créneau horaire invalide.']];
         }
         if (mb_strlen($reason) < 3 || mb_strlen($reason) > 150) {
             return ['success' => false, 'errors' => ['Motif invalide (3 à 150 caractères).']];
         }
 
-        $find = $this->db->prepare('SELECT doctor_id FROM appointments WHERE id = :id AND patient_id = :uid LIMIT 1');
+        $find = $this->db->prepare('SELECT doctor_id, status FROM appointments WHERE id = :id AND patient_id = :uid LIMIT 1');
         $find->execute([':id' => $appointmentId, ':uid' => $userId]);
         $row = $find->fetch();
         if (!$row) {
             return ['success' => false, 'errors' => ['Rendez-vous introuvable ou non autorisé.']];
+        }
+        if (in_array((string) $row['status'], ['cancelled', 'completed'], true)) {
+            return ['success' => false, 'errors' => ['Impossible de reprogrammer un rendez-vous annulé ou terminé.']];
+        }
+
+        $doctorId = (int) $row['doctor_id'];
+        $doctor = $this->auth->findById($doctorId);
+        $specialty = $doctor ? $doctor->getSpecialty() : '';
+        $schedule = $this->getDoctorScheduleSlots($doctorId, $specialty, $date);
+        $allowedSlots = array_column($schedule['slots'], 'time');
+        if (!in_array($time, $allowedSlots, true)) {
+            return ['success' => false, 'errors' => ['Créneau horaire invalide pour la durée de consultation (' . $schedule['duration'] . ' min) de cette spécialité.']];
         }
 
         // Règle métier : anti-double réservation sur le nouveau créneau
@@ -319,7 +297,7 @@ class FrontController extends BaseController
             "SELECT COUNT(*) FROM appointments
              WHERE doctor_id = :doc_id AND appointment_date = :dt AND appointment_time = :tm AND status != 'cancelled' AND id != :id"
         );
-        $check->execute([':doc_id' => (int) $row['doctor_id'], ':dt' => $date, ':tm' => $time, ':id' => $appointmentId]);
+        $check->execute([':doc_id' => $doctorId, ':dt' => $date, ':tm' => $time, ':id' => $appointmentId]);
         if ((int) $check->fetchColumn() > 0) {
             return ['success' => false, 'errors' => ['Ce créneau est déjà occupé chez ce médecin.']];
         }

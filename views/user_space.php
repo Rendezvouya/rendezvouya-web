@@ -70,12 +70,48 @@ require __DIR__ . '/includes/calendar.php';
                             <td data-label="Motif"><?= $e($rdv->getVisitReason()) ?></td>
                             <td data-label="Statut"><span class="badge"><?= $e($rdv->getStatus()) ?></span></td>
                             <td data-label="Actions">
-                                <?php if ($rdv->getStatus() !== 'cancelled'): ?>
-                                    <form method="POST" action="index.php?action=cancel_rdv" class="inline-form" data-confirm="Annuler ce rendez-vous ?">
-                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
-                                        <input type="hidden" name="appointment_id" value="<?= $rdv->getId() ?>">
-                                        <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
-                                    </form>
+                                <?php if (!in_array($rdv->getStatus(), ['cancelled', 'completed'], true)): ?>
+                                    <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-start;">
+                                        <details>
+                                            <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">
+                                                <i class="fa-solid fa-calendar-day" aria-hidden="true"></i> Reprogrammer
+                                            </summary>
+                                            <form method="POST" action="index.php?action=reschedule_rdv" class="form-stack mt-16" style="min-width:240px;" data-validate="true" novalidate>
+                                                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                                <input type="hidden" name="appointment_id" value="<?= $rdv->getId() ?>">
+
+                                                <div class="form-group">
+                                                    <label for="resch_date_<?= $rdv->getId() ?>">Nouvelle date *</label>
+                                                    <input type="date" id="resch_date_<?= $rdv->getId() ?>" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= $e($rdv->getAppointmentDate() >= date('Y-m-d') ? $rdv->getAppointmentDate() : date('Y-m-d', strtotime('+1 day'))) ?>" required data-validate-type="future_date">
+                                                    <small class="field-error" aria-live="polite"></small>
+                                                </div>
+
+                                                <div class="form-group js-slot-picker" data-doctor-id="<?= $rdv->getDoctorId() ?>">
+                                                    <div class="slot-picker-header">
+                                                        <label style="margin:0;">Nouveau créneau *</label>
+                                                        <span class="badge badge-info js-slot-duration">Séance : <?= FrontController::getSpecialtyDurationMinutes($rdv->getDoctorSpecialty()) ?> min</span>
+                                                    </div>
+                                                    <input type="hidden" name="appointment_time" value="" required>
+                                                    <div class="slot-grid js-slot-grid"></div>
+                                                    <small class="field-error" aria-live="polite"></small>
+                                                </div>
+
+                                                <div class="form-group">
+                                                    <label for="resch_reason_<?= $rdv->getId() ?>">Motif *</label>
+                                                    <input type="text" id="resch_reason_<?= $rdv->getId() ?>" name="visit_reason" value="<?= $e($rdv->getVisitReason()) ?>" required data-validate-minlen="3">
+                                                    <small class="field-error" aria-live="polite"></small>
+                                                </div>
+
+                                                <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                            </form>
+                                        </details>
+
+                                        <form method="POST" action="index.php?action=cancel_rdv" class="inline-form" data-confirm="Annuler ce rendez-vous ?">
+                                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                            <input type="hidden" name="appointment_id" value="<?= $rdv->getId() ?>">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
+                                        </form>
+                                    </div>
                                 <?php endif; ?>
                             </td>
                         </tr>
