@@ -39,7 +39,7 @@ Esprit-PW-2A2-2026-rendezvouya/
 │   ├── ProductModel.php
 │   └── OrderModel.php
 ├── controllers/                  # Logique métier, requêtes PDO préparées, validation PHP & RBAC
-│   ├── Controller.php            # Contrôleur de base (render, échappement XSS)
+│   ├── BaseController.php        # Contrôleur de base (render, échappement XSS)
 │   ├── AuthController.php        # Auth, Sessions, CSRF, Profil, Fiche, Historique & CRUD Utilisateurs
 │   ├── FrontController.php       # Modules Front Office (Patient, Médecin, Secrétaire, Clinique)
 │   └── AdminController.php       # Supervision Back Office (requireRole('admin'))

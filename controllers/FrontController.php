@@ -10,7 +10,7 @@ require_once __DIR__ . '/../models/ClinicOfferModel.php';
 require_once __DIR__ . '/../models/CandidatureModel.php';
 require_once __DIR__ . '/../models/ProductModel.php';
 require_once __DIR__ . '/../models/OrderModel.php';
-require_once __DIR__ . '/Controller.php';
+require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/AuthController.php';
 
 /**
@@ -21,7 +21,7 @@ require_once __DIR__ . '/AuthController.php';
  * 4 & 5. Produits / Catégories / Panier / Paiement Carte & e-Dinar
  * 6. Chat IA Symptômes -> Médecin + Secrétaire IA
  */
-class FrontController extends Controller
+class FrontController extends BaseController
 {
     private PDO $db;
     private AuthController $auth;

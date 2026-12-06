@@ -6,12 +6,12 @@ require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/mailer.php';
 require_once __DIR__ . '/../models/UserModel.php';
-require_once __DIR__ . '/Controller.php';
+require_once __DIR__ . '/BaseController.php';
 
 /**
  * AuthController — Authentification, Sécurité Sessions/CSRF, RBAC & CRUD Complet Utilisateurs (Workshop 1 + Module 1)
  */
-class AuthController extends Controller
+class AuthController extends BaseController
 {
     private PDO $db;
 

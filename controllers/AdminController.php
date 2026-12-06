@@ -9,7 +9,7 @@ require_once __DIR__ . '/../models/ClinicOfferModel.php';
 require_once __DIR__ . '/../models/CandidatureModel.php';
 require_once __DIR__ . '/../models/ProductModel.php';
 require_once __DIR__ . '/../models/OrderModel.php';
-require_once __DIR__ . '/Controller.php';
+require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/AuthController.php';
 
 /**
@@ -17,7 +17,7 @@ require_once __DIR__ . '/AuthController.php';
  * Protégé strictement par AuthController::requireRole('admin').
  * Supervise le CRUD complet Utilisateurs & Rôles ainsi que tous les modules métiers.
  */
-class AdminController extends Controller
+class AdminController extends BaseController
 {
     private PDO $db;
     private AuthController $auth;

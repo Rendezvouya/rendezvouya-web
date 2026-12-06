@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /**
- * Controller — Contrôleur de base MVC (Workshop 2 : Template Integration)
+ * BaseController — Contrôleur de base MVC (Workshop 2 : Template Integration)
  * Gère le rendu modulaire des vues via ob_start() / ob_get_clean() et les layouts Front/Back Office.
  */
-abstract class Controller
+abstract class BaseController
 {
     /**
      * Capture le rendu HTML d'un fichier PHP avec des variables isolées.

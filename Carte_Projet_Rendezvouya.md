@@ -28,7 +28,7 @@ flowchart TD
 - **`database.sql`** : Schéma MySQL des 9 tables reliées par des clés étrangères (jointures) + comptes de démonstration.
 
 ### 3. Contrôleurs (`controllers/`)
-- **`Controller.php`** : Classe abstraite mère contenant `render()`, `capture()` (`ob_start()` / `ob_get_clean()`) et `e()` (protection XSS).
+- **`BaseController.php`** : Classe abstraite mère contenant `render()`, `capture()` (`ob_start()` / `ob_get_clean()`) et `e()` (protection XSS).
 - **`AuthController.php`** : Authentification (`password_hash` / `password_verify`), contrôle d'accès par rôle (`requireRole`), fiche médicale, historique (`user_history`) et CRUD Utilisateurs.
 - **`FrontController.php`** : Logique métier des modules Front Office :
   - **RDV & Calendrier** (`directory.php`, `user_space.php`, `doctor_space.php`)
