@@ -513,11 +513,20 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Prix"><?= number_format($prod->getPriceTnd(), 2) ?> TND</td>
                             <td data-label="Stock"><?= $prod->getStock() ?></td>
                             <td data-label="Action">
-                                <form method="POST" action="index.php?action=admin_product_delete" class="inline-form" data-confirm="Supprimer ce produit ?">
-                                    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
-                                    <input type="hidden" name="product_id" value="<?= $prod->getId() ?>">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
-                                </form>
+                                <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
+                                    <form method="POST" action="index.php?action=admin_product_update" class="inline-form" style="flex-wrap:wrap;gap:0.35rem;">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="product_id" value="<?= $prod->getId() ?>">
+                                        <input type="number" name="price_tnd" value="<?= $e((string) $prod->getPriceTnd()) ?>" step="0.5" min="0.5" title="Prix (TND)" aria-label="Prix (TND)" style="width:82px;padding:0.3rem 0.45rem;font-size:0.82rem;" required>
+                                        <input type="number" name="stock" value="<?= $prod->getStock() ?>" min="0" title="Stock" aria-label="Stock" style="width:68px;padding:0.3rem 0.45rem;font-size:0.82rem;" required>
+                                        <button type="submit" class="btn btn-outline btn-sm">Modifier</button>
+                                    </form>
+                                    <form method="POST" action="index.php?action=admin_product_delete" class="inline-form" data-confirm="Supprimer ce produit ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="product_id" value="<?= $prod->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
