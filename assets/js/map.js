@@ -16,6 +16,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     };
 
+    const escapeHtml = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
     const formatDist = (km) => {
         if (km < 1) return `${Math.round(km * 1000)} m de vous`;
         return `${km.toFixed(1)} km de vous`;
@@ -55,13 +62,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 fillOpacity: 0.95,
             }).addTo(map);
 
+            const safeName = escapeHtml(doc.name);
+            const safeSpec = escapeHtml(doc.specialty);
+            const safeFee = escapeHtml(doc.fee);
+            const safeAddr = escapeHtml(doc.address || doc.governorate);
+            const safeId = encodeURIComponent(String(doc.id ?? ''));
+
             marker.bindPopup(
                 `<div style="min-width:190px;font-family:Inter,sans-serif;">
-                    <strong style="font-size:0.95rem;">${doc.name}</strong><br>
-                    <span style="color:#b91c1c;font-weight:600;font-size:0.82rem;">${doc.specialty}</span> &bull;
-                    <strong>${doc.fee} TND</strong><br>
-                    <small style="color:#475569;">${doc.address || doc.governorate}</small><br>
-                    <a href="index.php?action=doctor_profile&id=${doc.id}" style="display:inline-block;margin-top:6px;font-weight:600;color:#b91c1c;">Voir le profil &rarr;</a>
+                    <strong style="font-size:0.95rem;">${safeName}</strong><br>
+                    <span style="color:#b91c1c;font-weight:600;font-size:0.82rem;">${safeSpec}</span> &bull;
+                    <strong>${safeFee} TND</strong><br>
+                    <small style="color:#475569;">${safeAddr}</small><br>
+                    <a href="index.php?action=doctor_profile&id=${safeId}" style="display:inline-block;margin-top:6px;font-weight:600;color:#b91c1c;">Voir le profil &rarr;</a>
                 </div>`
             );
             doctorMarkers.push({ doc, marker });
@@ -194,7 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 color: '#ffffff',
                 weight: 2.5,
                 fillOpacity: 1,
-            }).addTo(sMap).bindPopup(`<strong>${label}</strong>`).openPopup();
+            }).addTo(sMap).bindPopup(`<strong>${escapeHtml(label)}</strong>`).openPopup();
 
             const distEl = document.getElementById('single-doc-distance');
             if (distEl) {

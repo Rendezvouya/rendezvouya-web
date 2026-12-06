@@ -11,10 +11,11 @@ $errors = $errors ?? [];
 $flashSuccess = $flashSuccess ?? '';
 
 $roleLabel = match ($user->getRole()) {
-    'doctor' => 'Médecin',
-    'clinic' => 'Clinique',
-    'admin'  => 'Administrateur',
-    default  => 'Patient',
+    'doctor'    => 'Médecin',
+    'secretary' => 'Secrétaire Médicale',
+    'clinic'    => 'Clinique',
+    'admin'     => 'Administrateur',
+    default     => 'Patient',
 };
 ?>
 <div class="page-header">

@@ -99,6 +99,7 @@ $flashSuccess = $flashSuccess ?? '';
                 <select name="role">
                     <option value="user">Patient (user)</option>
                     <option value="doctor">Médecin (doctor)</option>
+                    <option value="secretary">Secrétaire (secretary)</option>
                     <option value="clinic">Clinique (clinic)</option>
                     <option value="admin">Admin (admin)</option>
                 </select>
@@ -162,6 +163,7 @@ $flashSuccess = $flashSuccess ?? '';
                 <select id="edit_role" name="role">
                     <option value="user">Patient (user)</option>
                     <option value="doctor">Médecin (doctor)</option>
+                    <option value="secretary">Secrétaire (secretary)</option>
                     <option value="clinic">Clinique (clinic)</option>
                     <option value="admin">Admin (admin)</option>
                 </select>
@@ -215,6 +217,7 @@ $flashSuccess = $flashSuccess ?? '';
                     <option value="">Tous les rôles</option>
                     <option value="admin" <?= $roleFilter === 'admin' ? 'selected' : '' ?>>Admin</option>
                     <option value="doctor" <?= $roleFilter === 'doctor' ? 'selected' : '' ?>>Médecin</option>
+                    <option value="secretary" <?= $roleFilter === 'secretary' ? 'selected' : '' ?>>Secrétaire</option>
                     <option value="clinic" <?= $roleFilter === 'clinic' ? 'selected' : '' ?>>Clinique</option>
                     <option value="user" <?= $roleFilter === 'user' ? 'selected' : '' ?>>Patient</option>
                 </select>
@@ -432,7 +435,7 @@ $flashSuccess = $flashSuccess ?? '';
                 <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                 <div class="form-group">
                     <label>Nom de la catégorie *</label>
-                    <input type="text" name="name" required data-validate-minlen="2">
+                    <input type="text" name="name" required data-validate-minlen="3">
                     <small class="field-error"></small>
                 </div>
                 <div class="form-group">

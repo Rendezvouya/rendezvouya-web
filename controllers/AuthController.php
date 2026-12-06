@@ -1210,14 +1210,15 @@ class AuthController extends Controller
     public function removeSecretaryByDoctor(int $doctorId, int $secretaryId): array
     {
         $stmt = $this->db->prepare(
-            "DELETE FROM users WHERE id = :sid AND role = 'secretary' AND employer_doctor_id = :did"
+            "UPDATE users SET role = 'user', employer_doctor_id = NULL
+             WHERE id = :sid AND role = 'secretary' AND employer_doctor_id = :did"
         );
         $stmt->execute([':sid' => $secretaryId, ':did' => $doctorId]);
         if ($stmt->rowCount() === 0) {
             return ['success' => false, 'errors' => ['Secrétaire introuvable dans votre cabinet.']];
         }
         $this->logHistory($doctorId, 'SECRETARY_REMOVE', "Retrait de la secrétaire #{$secretaryId}");
-        return ['success' => true, 'message' => 'Accès de la secrétaire révoqué.'];
+        return ['success' => true, 'message' => 'Accès de la secrétaire révoqué (compte détaché du cabinet).'];
     }
 
     /**

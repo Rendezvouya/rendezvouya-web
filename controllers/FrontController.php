@@ -790,6 +790,9 @@ class FrontController extends Controller
             } elseif ($ageGroup === 'child' || preg_match('/(bébé|bebe|enfant|nourrisson|vaccin|pédiatr|sgir|radhi3)/ui', $lower)) {
                 $specialty = 'Pédiatrie';
                 $guidance = 'Compte tenu de l\'âge pédiatrique, un Pédiatre est le spécialiste le plus adapté pour l\'examen clinique et le suivi du carnet de santé.';
+            } elseif (preg_match('/(grossesse|enceinte|règles|regles|gynéco|gyneco|utérus|uterus|ovaire|accouchement)/ui', $lower)) {
+                $specialty = 'Gynécologie';
+                $guidance = 'Ces symptômes relèvent d\'un suivi en Gynécologie-Obstétrique pour un examen clinique ou une échographie adaptée.';
             } elseif (preg_match('/(peau|bouton|eczéma|eczema|démangeaison|allergie|tache|acné|psoriasis|chute\s*de\s*cheveux|jeld)/ui', $lower)) {
                 $specialty = 'Dermatologie';
                 $guidance = 'Les signes cutanés nécessitent l\'avis d\'un Dermatologue (dermatoscopie, bilan allergique et prescription topique adaptée).';
@@ -799,6 +802,24 @@ class FrontController extends Controller
             } elseif (preg_match('/(oreille|otite|sinus|gorge|angine|nez|vertige|acouphène|audition|wedhn)/ui', $lower)) {
                 $specialty = 'ORL';
                 $guidance = 'Les douleurs d\'oreille, sinus, gorge ou vertiges relèvent d\'un médecin ORL (Oto-Rhino-Laryngologiste).';
+            } elseif (preg_match('/(estomac|ventre|digestion|diarrhée|diarrhee|constipation|nausée|nausee|vomissement|reflux|brûlure|brulure|foie|intestin|kerch|ma3da)/ui', $lower)) {
+                $specialty = 'Gastro-entérologie';
+                $guidance = 'Les troubles digestifs ou abdominaux orientent vers un Gastro-entérologue pour un bilan digestif ciblé.';
+            } elseif (preg_match('/(diabète|diabete|glycémie|glycemie|thyroïde|thyroide|hormone|insuline|sucre|sokor)/ui', $lower)) {
+                $specialty = 'Endocrinologie';
+                $guidance = 'Un bilan hormonal ou glycémique relève d\'un Endocrinologue-Diabétologue pour ajuster votre suivi.';
+            } elseif (preg_match('/(fracture|entorse|genou|dos|lombaire|articulation|épaule|epaule|cheville|os\b|arthrose|sciatique|dhahr|rokba)/ui', $lower)) {
+                $specialty = 'Orthopédie';
+                $guidance = 'Les douleurs osseuses, articulaires ou traumatismes nécessitent l\'évaluation d\'un Chirurgien Orthopédiste.';
+            } elseif (preg_match('/(migraine|céphalée|cephalee|maux\s*de\s*tête|épilepsie|epilepsie|tremblement|fourmillement|engourdissement|nerf|mémoire|memoire)/ui', $lower)) {
+                $specialty = 'Neurologie';
+                $guidance = 'Les migraines sévères ou troubles neurologiques nécessitent une consultation en Neurologie.';
+            } elseif (preg_match('/(phobie|traumatisme|thérapie|therapie|couple|familial|gestion\s*du\s*stress)/ui', $lower)) {
+                $specialty = 'Psychothérapie';
+                $guidance = 'Un accompagnement en Psychothérapie (TCC ou thérapie de soutien) est recommandé pour vous aider sereinement.';
+            } elseif (preg_match('/(anxiété|anxiete|angoisse|dépression|depression|insomnie|sommeil|burn[\s-]?out|tristesse|panique|stress)/ui', $lower)) {
+                $specialty = 'Psychiatrie';
+                $guidance = 'En cas d\'anxiété persistante, troubles du sommeil ou détresse psychologique, consultez un Psychiatre pour une prise en charge adaptée.';
             }
 
             $urgencyBadge = $isEmergency ? 'URGENCE — Appelez le SAMU 190' : 'Orientation : ' . $specialty;
@@ -1062,16 +1083,33 @@ class FrontController extends Controller
     public function saveCabinetFiche(int $doctorId, int $actorUserId, array $post): array
     {
         $patientId = (int) ($post['patient_id'] ?? 0);
-        $cnamStatus = trim((string) ($post['cnam_status'] ?? 'Non vérifié'));
-        $bloodGroup = trim((string) ($post['blood_group'] ?? ''));
-        $allergies = trim((string) ($post['allergies'] ?? ''));
-        $chronic = trim((string) ($post['chronic_conditions'] ?? ''));
-        $adminNotes = trim((string) ($post['admin_notes'] ?? ''));
 
         $patient = $this->auth->findById($patientId);
         if ($patient === null || $patient->getRole() !== 'user') {
             return ['success' => false, 'errors' => ['Patient introuvable.']];
         }
+
+        // Conserver les champs existants non présents dans le formulaire (ex: création rapide médecin)
+        $existingStmt = $this->db->prepare('SELECT * FROM patient_fiches WHERE doctor_id = :did AND patient_id = :pid LIMIT 1');
+        $existingStmt->execute([':did' => $doctorId, ':pid' => $patientId]);
+        $existing = $existingStmt->fetch() ?: null;
+
+        $cnamStatus = array_key_exists('cnam_status', $post)
+            ? trim((string) $post['cnam_status'])
+            : (string) ($existing['cnam_status'] ?? 'Non vérifié');
+        $bloodGroup = array_key_exists('blood_group', $post)
+            ? trim((string) $post['blood_group'])
+            : (string) ($existing['blood_group'] ?? '');
+        $allergies = array_key_exists('allergies', $post)
+            ? trim((string) $post['allergies'])
+            : (string) ($existing['allergies'] ?? '');
+        $chronic = array_key_exists('chronic_conditions', $post)
+            ? trim((string) $post['chronic_conditions'])
+            : (string) ($existing['chronic_conditions'] ?? '');
+        $adminNotes = array_key_exists('admin_notes', $post)
+            ? trim((string) $post['admin_notes'])
+            : (string) ($existing['admin_notes'] ?? '');
+
         if (!in_array($bloodGroup, AuthController::ALLOWED_BLOOD_GROUPS, true)) {
             $bloodGroup = '';
         }

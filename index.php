@@ -760,16 +760,24 @@ switch ($action) {
         $role = (string) ($_SESSION['role'] ?? '');
         $uid = (int) $_SESSION['user_id'];
         if ($role === 'doctor') {
-            $res = $front->saveCabinetFiche($uid, $uid, $_POST);
-            $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
-        } elseif ($role === 'secretary') {
-            $sec = $auth->findById($uid);
-            $empDocId = $sec?->getEmployerDoctorId() ?? 0;
-            if ($empDocId <= 0) {
-                $redirectWithFlash('index.php?action=secretary_space', ['success' => false, 'errors' => ['Aucun médecin employeur associé.']]);
+            if ($method === 'POST') {
+                $res = $front->saveCabinetFiche($uid, $uid, $_POST);
+                $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
             }
-            $res = $front->saveCabinetFiche($empDocId, $uid, $_POST);
-            $redirectWithFlash('index.php?action=secretary_space', $res);
+            header('Location: index.php?action=doctor_space&tab=fiches');
+            break;
+        } elseif ($role === 'secretary') {
+            if ($method === 'POST') {
+                $sec = $auth->findById($uid);
+                $empDocId = $sec?->getEmployerDoctorId() ?? 0;
+                if ($empDocId <= 0) {
+                    $redirectWithFlash('index.php?action=secretary_space', ['success' => false, 'errors' => ['Aucun médecin employeur associé.']]);
+                }
+                $res = $front->saveCabinetFiche($empDocId, $uid, $_POST);
+                $redirectWithFlash('index.php?action=secretary_space', $res);
+            }
+            header('Location: index.php?action=secretary_space');
+            break;
         }
         http_response_code(403);
         exit('Accès refusé (403).');

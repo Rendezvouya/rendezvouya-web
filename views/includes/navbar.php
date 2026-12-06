@@ -50,9 +50,6 @@ $homeAction = match ($displayRole) {
                     <a href="index.php?action=secretary_space" class="nav-link <?= navActive('secretary_space', $currentPage) ?>" <?= $currentPage === 'secretary_space' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-clipboard-user" aria-hidden="true"></i> Espace Secrétaire
                     </a>
-                    <a href="index.php?action=profile" class="nav-link <?= navActive('profile', $currentPage) ?>" <?= $currentPage === 'profile' ? 'aria-current="page"' : '' ?>>
-                        <i class="fa-solid fa-user-pen" aria-hidden="true"></i> Mon Profil
-                    </a>
                 <?php elseif ($displayRole === 'clinic'): ?>
                     <a href="index.php?action=clinic_space" class="nav-link <?= navActive('clinic_space', $currentPage) ?>" <?= $currentPage === 'clinic_space' ? 'aria-current="page"' : '' ?>>
                         <i class="fa-solid fa-hospital-user" aria-hidden="true"></i> Espace Clinique

@@ -67,6 +67,9 @@ class AdminController extends Controller
 
         $categories = $this->db->query('SELECT * FROM product_categories ORDER BY id ASC')->fetchAll();
 
+        $totalAppointments = (int) $this->db->query('SELECT COUNT(*) FROM appointments')->fetchColumn();
+        $totalOrders = (int) $this->db->query('SELECT COUNT(*) FROM orders')->fetchColumn();
+
         return [
             'stats' => [
                 'total_users'   => $this->auth->countAllUsers(),
@@ -74,8 +77,8 @@ class AdminController extends Controller
                 'doctors'       => $this->auth->countByRole('doctor'),
                 'patients'      => $this->auth->countByRole('user'),
                 'clinics'       => $this->auth->countByRole('clinic'),
-                'appointments'  => count($appointments),
-                'orders'        => count($orders),
+                'appointments'  => $totalAppointments,
+                'orders'        => $totalOrders,
             ],
             'users'        => $users,
             'appointments' => $appointments,
