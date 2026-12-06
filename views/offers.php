@@ -81,8 +81,14 @@ $flashSuccess = $flashSuccess ?? '';
                     </div>
 
                     <div class="form-group">
-                        <label for="cand_mot_<?= $oid ?>">Motivation *</label>
-                        <textarea id="cand_mot_<?= $oid ?>" name="motivation" rows="2" placeholder="Présentez brièvement votre parcours..." required data-validate-minlen="10"></textarea>
+                        <label for="cand_spec_<?= $oid ?>">Spécialité / Profil *</label>
+                        <input type="text" id="cand_spec_<?= $oid ?>" name="specialty" value="<?= $e($offer->getSpecialty()) ?>" placeholder="Ex: Médecine Générale, Secrétariat Médical..." required data-validate-minlen="2">
+                        <small class="field-error" aria-live="polite"></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cand_mot_<?= $oid ?>">Motivation (min. 15 caractères) *</label>
+                        <textarea id="cand_mot_<?= $oid ?>" name="motivation" rows="2" placeholder="Présentez brièvement votre parcours..." required data-validate-minlen="15"></textarea>
                         <small class="field-error" aria-live="polite"></small>
                     </div>
 

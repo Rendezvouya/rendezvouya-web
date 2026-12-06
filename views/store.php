@@ -131,8 +131,8 @@ $flashSuccess = $flashSuccess ?? '';
                 </div>
 
                 <div class="form-group">
-                    <label for="chk_addr">Adresse de livraison *</label>
-                    <input type="text" id="chk_addr" name="delivery_address" autocomplete="street-address" required data-validate-minlen="5">
+                    <label for="chk_addr">Adresse de livraison (min. 8 caractères) *</label>
+                    <input type="text" id="chk_addr" name="delivery_address" autocomplete="street-address" required data-validate-minlen="8">
                     <small class="field-error" aria-live="polite"></small>
                 </div>
 

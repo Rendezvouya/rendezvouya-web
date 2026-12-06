@@ -458,7 +458,7 @@ switch ($action) {
     // --- MODULES 4 & 5 : PARAPHARMACIE / PANIER / PAIEMENT ---
     case 'store':
         $auth->requireAuth();
-        $catId = (int) ($_GET['category'] ?? 0);
+        $catId = (int) ($_GET['category_id'] ?? ($_GET['category'] ?? 0));
         $front->render('store', [
             'pageTitle'        => 'Parapharmacie & Paiement — Rendezvouya',
             'currentPage'      => 'store',

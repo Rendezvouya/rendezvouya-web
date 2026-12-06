@@ -683,6 +683,8 @@ class AuthController extends Controller
         $role = trim((string) ($post['role'] ?? $existing->getRole()));
         $doctorTitle = trim((string) ($post['doctor_title'] ?? $existing->getDoctorTitle()));
         $phone = trim((string) ($post['phone'] ?? ''));
+        $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
+        $specialty = trim((string) ($post['specialty'] ?? ''));
 
         if ($role === 'doctor') {
             if (!in_array($doctorTitle, self::ALLOWED_DOCTOR_TITLES, true)) {
@@ -694,9 +696,6 @@ class AuthController extends Controller
             $doctorTitle = '';
             $fee = 0.0;
         }
-        $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
-        $specialty = trim((string) ($post['specialty'] ?? ''));
-        $fee = $role === 'doctor' ? self::getRegulatedConsultationFee($specialty)['fee'] : 0.0;
         $newPassword = (string) ($post['new_password'] ?? '');
 
         if (!preg_match('/^[a-zA-Z0-9_\-]{3,50}$/', $username)) {

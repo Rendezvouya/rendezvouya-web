@@ -408,6 +408,7 @@ class FrontController extends Controller
     public function submitCandidature(int $userId, array $post): array
     {
         $errors = [];
+        $applicant = $this->auth->findById($userId);
         $offerId = (int) ($post['offer_id'] ?? 0);
         $name = trim((string) ($post['applicant_name'] ?? ''));
         $email = trim((string) ($post['applicant_email'] ?? ''));
@@ -416,9 +417,28 @@ class FrontController extends Controller
         $exp = (int) ($post['experience_years'] ?? 0);
         $motivation = trim((string) ($post['motivation'] ?? ''));
 
-        $checkOffer = $this->db->prepare("SELECT id, title FROM clinic_offers WHERE id = :id AND status = 'open'");
+        if ($applicant !== null) {
+            if ($name === '') {
+                $name = $applicant->getDisplayName();
+            }
+            if ($email === '') {
+                $email = $applicant->getEmail();
+            }
+            if ($phone === '') {
+                $phone = $applicant->getPhone();
+            }
+            if ($specialty === '') {
+                $specialty = $applicant->getSpecialty();
+            }
+        }
+
+        $checkOffer = $this->db->prepare("SELECT id, title, specialty FROM clinic_offers WHERE id = :id AND status = 'open'");
         $checkOffer->execute([':id' => $offerId]);
         $offer = $checkOffer->fetch();
+
+        if ($specialty === '' && $offer) {
+            $specialty = (string) ($offer['specialty'] ?? '');
+        }
 
         if (!$offer) {
             $errors[] = 'L\'offre sélectionnée n\'existe plus ou est clôturée.';
@@ -656,6 +676,18 @@ class FrontController extends Controller
 
         $this->db->beginTransaction();
         try {
+            $stockStmt = $this->db->prepare('UPDATE products SET stock = stock - :qty WHERE id = :id AND stock >= :qty2');
+            foreach ($cart['items'] as $item) {
+                $stockStmt->execute([
+                    ':qty'  => $item['qty'],
+                    ':id'   => $item['id'],
+                    ':qty2' => $item['qty'],
+                ]);
+                if ($stockStmt->rowCount() === 0) {
+                    throw new RuntimeException('Stock insuffisant pour « ' . $item['name'] . ' ». Commande annulée.');
+                }
+            }
+
             $orderStmt = $this->db->prepare(
                 'INSERT INTO orders (user_id, customer_name, customer_phone, governorate, delivery_address, payment_method, card_holder, card_last4, total_tnd, status, items_summary)
                  VALUES (:uid, :name, :phone, :gov, :addr, :pm, :holder, :last4, :total, :status, :summary)'
@@ -674,16 +706,10 @@ class FrontController extends Controller
                 ':summary' => $summaryText,
             ]);
 
-            $stockStmt = $this->db->prepare('UPDATE products SET stock = stock - :qty WHERE id = :id AND stock >= :qty2');
-            foreach ($cart['items'] as $item) {
-                $stockStmt->execute([
-                    ':qty'  => $item['qty'],
-                    ':id'   => $item['id'],
-                    ':qty2' => $item['qty'],
-                ]);
-            }
-
             $this->db->commit();
+        } catch (RuntimeException $e) {
+            $this->db->rollBack();
+            return ['success' => false, 'errors' => [$e->getMessage()]];
         } catch (Throwable $e) {
             $this->db->rollBack();
             return ['success' => false, 'errors' => ['Erreur lors de la validation de la commande.']];
