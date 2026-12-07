@@ -5,13 +5,114 @@ declare(strict_types=1);
 require_once __DIR__ . '/env.php';
 
 /**
- * Mailer — Client SMTP STARTTLS en PHP pur (compatible Gmail SMTP sans Composer)
+ * Mailer — Envoi d'emails HTML en PHP pur :
+ *  1) API HTTPS Brevo (port 443 — compatible Railway Free/Trial où SMTP 587 est bloqué)
+ *  2) Repli SMTP STARTTLS (port 587 — compatible Gmail SMTP en local / XAMPP sans Composer)
  */
 final class Mailer
 {
     public static function isConfigured(): bool
     {
+        if (app_env('BREVO_API_KEY') !== '' && app_env('SMTP_USER') !== '') {
+            return true;
+        }
         return app_env('SMTP_USER') !== '' && app_env('SMTP_PASS') !== '';
+    }
+
+    /**
+     * Envoie un email HTML via Brevo HTTPS API (si BREVO_API_KEY est défini)
+     * ou via SMTP STARTTLS (ex: smtp.gmail.com:587).
+     *
+     * @return array{sent: bool, error?: string}
+     */
+    public static function sendHtml(string $toEmail, string $subject, string $htmlBody): array
+    {
+        if (app_env('BREVO_API_KEY') !== '') {
+            return self::sendViaBrevoApi($toEmail, $subject, $htmlBody);
+        }
+
+        return self::sendViaSmtp($toEmail, $subject, $htmlBody);
+    }
+
+    /**
+     * Envoie un email HTML via l'API HTTPS Brevo v3 (port 443).
+     *
+     * @return array{sent: bool, error?: string}
+     */
+    private static function sendViaBrevoApi(string $toEmail, string $subject, string $htmlBody): array
+    {
+        $apiKey = trim(app_env('BREVO_API_KEY', ''));
+        $fromEmail = trim(app_env('SMTP_FROM_EMAIL', app_env('SMTP_USER', '')));
+        $fromName = app_env('SMTP_FROM_NAME', 'Rendezvouya Santé');
+
+        if ($apiKey === '' || $fromEmail === '') {
+            return ['sent' => false, 'error' => 'Brevo API non configurée (BREVO_API_KEY / SMTP_USER manquant).'];
+        }
+
+        $payload = json_encode([
+            'sender' => ['name' => $fromName, 'email' => $fromEmail],
+            'to' => [['email' => $toEmail]],
+            'subject' => $subject,
+            'htmlContent' => $htmlBody,
+        ], JSON_UNESCAPED_UNICODE);
+
+        if ($payload === false) {
+            return ['sent' => false, 'error' => 'Encodage JSON email impossible.'];
+        }
+
+        $url = 'https://api.brevo.com/v3/smtp/email';
+        $headers = [
+            'Accept: application/json',
+            'Content-Type: application/json',
+            'api-key: ' . $apiKey,
+        ];
+
+        $statusCode = 0;
+        $responseBody = '';
+
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $payload,
+                CURLOPT_HTTPHEADER => $headers,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 12,
+            ]);
+            $res = curl_exec($ch);
+            $curlErr = curl_error($ch);
+            $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($res === false) {
+                return ['sent' => false, 'error' => "Erreur réseau Brevo API : {$curlErr}"];
+            }
+            $responseBody = (string) $res;
+        } else {
+            $ctx = stream_context_create([
+                'http' => [
+                    'method' => 'POST',
+                    'header' => implode("\r\n", $headers) . "\r\n",
+                    'content' => $payload,
+                    'timeout' => 12,
+                    'ignore_errors' => true,
+                ],
+            ]);
+            $res = @file_get_contents($url, false, $ctx);
+            if ($res === false) {
+                return ['sent' => false, 'error' => 'Connexion HTTPS Brevo API impossible.'];
+            }
+            $responseBody = $res;
+            if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+                $statusCode = (int) $m[1];
+            }
+        }
+
+        if ($statusCode >= 200 && $statusCode < 300) {
+            return ['sent' => true];
+        }
+
+        return ['sent' => false, 'error' => "Brevo API HTTP {$statusCode} : {$responseBody}"];
     }
 
     /**
@@ -19,7 +120,7 @@ final class Mailer
      *
      * @return array{sent: bool, error?: string}
      */
-    public static function sendHtml(string $toEmail, string $subject, string $htmlBody): array
+    private static function sendViaSmtp(string $toEmail, string $subject, string $htmlBody): array
     {
         $host = app_env('SMTP_HOST', 'smtp.gmail.com');
         $port = (int) app_env('SMTP_PORT', '587');
