@@ -29,6 +29,9 @@ $adminName = htmlspecialchars((string) ($_SESSION['full_name'] ?? ($_SESSION['us
             <a href="index.php?action=admin_space&tab=store" class="admin-nav-link <?= isActive('store', $activeTab) ?>" <?= $activeTab === 'store' ? 'aria-current="page"' : '' ?>>
                 <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i> Produits &amp; Commandes
             </a>
+            <a href="index.php?action=admin_space&tab=fiches" class="admin-nav-link <?= isActive('fiches', $activeTab) ?>" <?= $activeTab === 'fiches' ? 'aria-current="page"' : '' ?>>
+                <i class="fa-solid fa-file-medical" aria-hidden="true"></i> Dossiers &amp; Ordonnances
+            </a>
             <a href="index.php?action=directory" class="admin-nav-link admin-nav-site">
                 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Site
             </a>

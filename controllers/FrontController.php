@@ -328,6 +328,21 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => "Rendez-vous #{$appointmentId} annulé."];
     }
 
+    public function deleteCancelledAppointment(int $appointmentId, int $userId): array
+    {
+        $stmt = $this->db->prepare(
+            "DELETE FROM appointments WHERE id = :id AND patient_id = :uid AND status = 'cancelled'"
+        );
+        $stmt->execute([':id' => $appointmentId, ':uid' => $userId]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Seuls vos rendez-vous annulés peuvent être supprimés.']];
+        }
+
+        $this->auth->logHistory($userId, 'RDV_DELETED', "Suppression du rendez-vous annulé #{$appointmentId}");
+        return ['success' => true, 'message' => "Rendez-vous #{$appointmentId} supprimé de votre historique."];
+    }
+
     /**
      * @return AppointmentModel[]
      */
@@ -420,6 +435,13 @@ class FrontController extends BaseController
 
         if (!$offer) {
             $errors[] = 'L\'offre sélectionnée n\'existe plus ou est clôturée.';
+        } else {
+            // Règle métier : un candidat ne peut pas postuler deux fois à la même offre
+            $dup = $this->db->prepare('SELECT COUNT(*) FROM candidatures WHERE offer_id = :oid AND user_id = :uid');
+            $dup->execute([':oid' => $offerId, ':uid' => $userId]);
+            if ((int) $dup->fetchColumn() > 0) {
+                $errors[] = 'Vous avez déjà déposé une candidature pour cette offre.';
+            }
         }
         if (mb_strlen($name) < 3) {
             $errors[] = 'Votre nom complet est requis (min 3 caractères).';
@@ -482,6 +504,64 @@ class FrontController extends BaseController
             $list[] = CandidatureModel::fromArray($row);
         }
         return $list;
+    }
+
+    public function updateUserCandidature(int $userId, array $post): array
+    {
+        $candId = (int) ($post['candidature_id'] ?? 0);
+        $phone = preg_replace('/\s+/', '', trim((string) ($post['applicant_phone'] ?? '')));
+        $exp = (int) ($post['experience_years'] ?? 0);
+        $motivation = trim((string) ($post['motivation'] ?? ''));
+
+        $errors = [];
+        if ($candId <= 0) {
+            $errors[] = 'Candidature invalide.';
+        }
+        if (!preg_match('/^[0-9]{8}$/', (string) $phone)) {
+            $errors[] = 'Téléphone invalide (8 chiffres requis).';
+        }
+        if ($exp < 0 || $exp > 50) {
+            $errors[] = 'Expérience invalide (0 à 50 ans).';
+        }
+        if (mb_strlen($motivation) < 15) {
+            $errors[] = 'La motivation doit contenir au moins 15 caractères.';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            "UPDATE candidatures
+             SET applicant_phone = :phone, experience_years = :exp, motivation = :mot
+             WHERE id = :id AND user_id = :uid AND status = 'pending'"
+        );
+        $stmt->execute([
+            ':phone' => $phone,
+            ':exp'   => $exp,
+            ':mot'   => $motivation,
+            ':id'    => $candId,
+            ':uid'   => $userId,
+        ]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Seule une candidature en attente (pending) peut être modifiée.']];
+        }
+
+        $this->auth->logHistory($userId, 'CANDIDATURE_UPDATED', "Modification de la candidature #{$candId}");
+        return ['success' => true, 'message' => "Candidature #{$candId} mise à jour."];
+    }
+
+    public function deleteUserCandidature(int $userId, int $candId): array
+    {
+        $stmt = $this->db->prepare('DELETE FROM candidatures WHERE id = :id AND user_id = :uid');
+        $stmt->execute([':id' => $candId, ':uid' => $userId]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Candidature introuvable ou non autorisée.']];
+        }
+
+        $this->auth->logHistory($userId, 'CANDIDATURE_DELETED', "Retrait de la candidature #{$candId}");
+        return ['success' => true, 'message' => "Candidature #{$candId} retirée."];
     }
 
     // ------------------------------------------------------------------------
@@ -707,7 +787,13 @@ class FrontController extends BaseController
      */
     public function getUserOrders(int $userId): array
     {
-        $stmt = $this->db->prepare('SELECT * FROM orders WHERE user_id = :uid ORDER BY id DESC');
+        $stmt = $this->db->prepare(
+            'SELECT o.*, u.full_name AS account_name
+             FROM orders o
+             JOIN users u ON o.user_id = u.id
+             WHERE o.user_id = :uid
+             ORDER BY o.id DESC'
+        );
         $stmt->execute([':uid' => $userId]);
 
         $orders = [];
@@ -715,6 +801,64 @@ class FrontController extends BaseController
             $orders[] = OrderModel::fromArray($row);
         }
         return $orders;
+    }
+
+    public function updateUserOrder(int $userId, array $post): array
+    {
+        $orderId = (int) ($post['order_id'] ?? 0);
+        $phone = preg_replace('/\s+/', '', trim((string) ($post['customer_phone'] ?? '')));
+        $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
+        $address = trim((string) ($post['delivery_address'] ?? ''));
+
+        $errors = [];
+        if ($orderId <= 0) {
+            $errors[] = 'Commande invalide.';
+        }
+        if (!preg_match('/^[0-9]{8}$/', (string) $phone)) {
+            $errors[] = 'Téléphone invalide (8 chiffres requis).';
+        }
+        if (!in_array($governorate, AuthController::ALLOWED_GOVERNORATES, true)) {
+            $governorate = 'Tunis';
+        }
+        if (mb_strlen($address) < 8) {
+            $errors[] = 'Adresse de livraison requise (min 8 caractères).';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            "UPDATE orders
+             SET customer_phone = :phone, governorate = :gov, delivery_address = :addr
+             WHERE id = :id AND user_id = :uid AND status = 'pending'"
+        );
+        $stmt->execute([
+            ':phone' => $phone,
+            ':gov'   => $governorate,
+            ':addr'  => $address,
+            ':id'    => $orderId,
+            ':uid'   => $userId,
+        ]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Seule une commande en attente (pending) peut être modifiée.']];
+        }
+
+        $this->auth->logHistory($userId, 'ORDER_UPDATED', "Modification livraison commande #{$orderId}");
+        return ['success' => true, 'message' => "Commande #{$orderId} mise à jour."];
+    }
+
+    public function deleteUserOrder(int $userId, int $orderId): array
+    {
+        $stmt = $this->db->prepare("DELETE FROM orders WHERE id = :id AND user_id = :uid AND status = 'pending'");
+        $stmt->execute([':id' => $orderId, ':uid' => $userId]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Seule une commande en attente (pending) peut être annulée/supprimée.']];
+        }
+
+        $this->auth->logHistory($userId, 'ORDER_DELETED', "Suppression commande #{$orderId}");
+        return ['success' => true, 'message' => "Commande #{$orderId} annulée et supprimée."];
     }
 
     // ------------------------------------------------------------------------
@@ -994,6 +1138,96 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => 'Statut de la candidature mis à jour.'];
     }
 
+    public function updateOfferByClinic(UserModel $clinic, array $post): array
+    {
+        $clinicName = $clinic->getFullName() ?: $clinic->getUsername();
+        $offerId = (int) ($post['offer_id'] ?? 0);
+        $title = trim((string) ($post['title'] ?? ''));
+        $specialty = trim((string) ($post['specialty'] ?? ''));
+        $governorate = trim((string) ($post['governorate'] ?? $clinic->getGovernorate()));
+        $contractType = trim((string) ($post['contract_type'] ?? 'CDI'));
+        $salaryRange = trim((string) ($post['salary_range'] ?? ''));
+        $description = trim((string) ($post['description'] ?? ''));
+        $status = trim((string) ($post['status'] ?? 'open'));
+
+        $errors = [];
+        if ($offerId <= 0) {
+            $errors[] = 'Offre invalide.';
+        }
+        if (mb_strlen($title) < 4) {
+            $errors[] = 'Le titre du poste est obligatoire (minimum 4 caractères).';
+        }
+        if (mb_strlen($specialty) < 2) {
+            $errors[] = 'La spécialité est obligatoire.';
+        }
+        if (mb_strlen($description) < 10) {
+            $errors[] = 'La description doit contenir au moins 10 caractères.';
+        }
+        if (!in_array($status, ['open', 'closed'], true)) {
+            $status = 'open';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'UPDATE clinic_offers
+             SET title = :title, specialty = :spec, governorate = :gov, contract_type = :contract,
+                 salary_range = :salary, description = :desc, status = :status
+             WHERE id = :id AND clinic_name = :cname'
+        );
+        $stmt->execute([
+            ':title'    => $title,
+            ':spec'     => $specialty,
+            ':gov'      => $governorate,
+            ':contract' => $contractType !== '' ? $contractType : 'CDI',
+            ':salary'   => $salaryRange,
+            ':desc'     => $description,
+            ':status'   => $status,
+            ':id'       => $offerId,
+            ':cname'    => $clinicName,
+        ]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Offre introuvable ou aucune modification effectuée.']];
+        }
+
+        $this->auth->logHistory($clinic->getId(), 'OFFER_UPDATE', "Offre #{$offerId} mise à jour : {$title}");
+        return ['success' => true, 'message' => "Offre « {$title} » mise à jour."];
+    }
+
+    public function deleteOfferByClinic(UserModel $clinic, int $offerId): array
+    {
+        $clinicName = $clinic->getFullName() ?: $clinic->getUsername();
+        $stmt = $this->db->prepare('DELETE FROM clinic_offers WHERE id = :id AND clinic_name = :cname');
+        $stmt->execute([':id' => $offerId, ':cname' => $clinicName]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Offre introuvable pour votre clinique.']];
+        }
+
+        $this->auth->logHistory($clinic->getId(), 'OFFER_DELETE', "Offre #{$offerId} supprimée");
+        return ['success' => true, 'message' => "Offre #{$offerId} supprimée."];
+    }
+
+    public function deleteCandidatureByClinic(UserModel $clinic, int $candidatureId): array
+    {
+        $clinicName = $clinic->getFullName() ?: $clinic->getUsername();
+        $stmt = $this->db->prepare(
+            'DELETE c FROM candidatures c
+             INNER JOIN clinic_offers o ON o.id = c.offer_id
+             WHERE c.id = :id AND o.clinic_name = :cname'
+        );
+        $stmt->execute([':id' => $candidatureId, ':cname' => $clinicName]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Candidature introuvable pour votre clinique.']];
+        }
+
+        $this->auth->logHistory($clinic->getId(), 'CAND_DELETE', "Candidature #{$candidatureId} supprimée");
+        return ['success' => true, 'message' => "Candidature #{$candidatureId} supprimée."];
+    }
+
     // ------------------------------------------------------------------------
     // FICHES PATIENTS PRIVEES DU CABINET (MEDECIN + SECRETAIRE)
     // ------------------------------------------------------------------------
@@ -1168,6 +1402,80 @@ class FrontController extends BaseController
 
         $this->auth->logHistory($doctorId, 'ORDONNANCE_ADD', "Ordonnance enregistrée sur la fiche #{$ficheId}");
         return ['success' => true, 'message' => 'Ordonnance et note médicale ajoutées à la fiche.'];
+    }
+
+    public function deleteCabinetFiche(int $doctorId, int $ficheId): array
+    {
+        $stmt = $this->db->prepare('DELETE FROM patient_fiches WHERE id = :fid AND doctor_id = :did');
+        $stmt->execute([':fid' => $ficheId, ':did' => $doctorId]);
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Fiche introuvable dans votre cabinet.']];
+        }
+        $this->auth->logHistory($doctorId, 'CABINET_FICHE_DELETE', "Suppression fiche cabinet #{$ficheId}");
+        return ['success' => true, 'message' => "Fiche patient #{$ficheId} supprimée."];
+    }
+
+    public function updateOrdonnanceEntry(int $doctorId, array $post): array
+    {
+        $entryId = (int) ($post['entry_id'] ?? 0);
+        $visitDate = trim((string) ($post['visit_date'] ?? date('Y-m-d')));
+        $vitals = trim((string) ($post['vitals'] ?? ''));
+        $diagnosis = trim((string) ($post['diagnosis'] ?? ''));
+        $ordonnance = trim((string) ($post['ordonnance'] ?? ''));
+
+        $errors = [];
+        if ($entryId <= 0) {
+            $errors[] = 'Consultation invalide.';
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $visitDate)) {
+            $visitDate = date('Y-m-d');
+        }
+        if (mb_strlen($diagnosis) < 3) {
+            $errors[] = 'Le diagnostic est requis (min 3 caractères).';
+        }
+        if (mb_strlen($ordonnance) < 3) {
+            $errors[] = 'Le contenu de l\'ordonnance est requis (min 3 caractères).';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'UPDATE fiche_entries fe
+             INNER JOIN patient_fiches pf ON pf.id = fe.fiche_id
+             SET fe.visit_date = :vdate, fe.vitals = :vitals, fe.diagnosis = :diag, fe.ordonnance = :ord
+             WHERE fe.id = :eid AND pf.doctor_id = :did'
+        );
+        $stmt->execute([
+            ':vdate'  => $visitDate,
+            ':vitals' => mb_substr($vitals, 0, 150),
+            ':diag'   => $diagnosis,
+            ':ord'    => $ordonnance,
+            ':eid'    => $entryId,
+            ':did'    => $doctorId,
+        ]);
+
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Ordonnance introuvable ou aucune modification effectuée.']];
+        }
+
+        $this->auth->logHistory($doctorId, 'ORDONNANCE_UPDATE', "Modification ordonnance #{$entryId}");
+        return ['success' => true, 'message' => "Ordonnance #{$entryId} mise à jour."];
+    }
+
+    public function deleteOrdonnanceEntry(int $doctorId, int $entryId): array
+    {
+        $stmt = $this->db->prepare(
+            'DELETE fe FROM fiche_entries fe
+             INNER JOIN patient_fiches pf ON pf.id = fe.fiche_id
+             WHERE fe.id = :eid AND pf.doctor_id = :did'
+        );
+        $stmt->execute([':eid' => $entryId, ':did' => $doctorId]);
+        if ($stmt->rowCount() === 0) {
+            return ['success' => false, 'errors' => ['Ordonnance introuvable dans votre cabinet.']];
+        }
+        $this->auth->logHistory($doctorId, 'ORDONNANCE_DELETE', "Suppression ordonnance #{$entryId}");
+        return ['success' => true, 'message' => "Ordonnance #{$entryId} supprimée."];
     }
 
     // ------------------------------------------------------------------------

@@ -64,6 +64,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 return false;
             }
         }
+        if (vType === 'sku' && val !== '' && !/^STK-[A-Z0-9\-]{2,36}$/i.test(val)) {
+            setFieldError(input, 'Format SKU invalide (ex: STK-001).');
+            return false;
+        }
+        if (vType === 'positive_number' && val !== '' && (!/^\d+(\.\d+)?$/.test(val) || Number(val) <= 0)) {
+            setFieldError(input, 'Veuillez saisir un nombre supérieur à 0.');
+            return false;
+        }
 
         const minLen = Number(input.dataset.validateMinlen || 0);
         if (minLen > 0 && val !== '' && val.length < minLen) {

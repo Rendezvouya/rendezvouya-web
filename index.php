@@ -428,6 +428,15 @@ switch ($action) {
         header('Location: index.php?action=user_space');
         break;
 
+    case 'delete_rdv':
+        $auth->requireAuth();
+        if ($method === 'POST') {
+            $res = $front->deleteCancelledAppointment((int) ($_POST['appointment_id'] ?? 0), (int) $_SESSION['user_id']);
+            $redirectWithFlash('index.php?action=user_space', $res);
+        }
+        header('Location: index.php?action=user_space');
+        break;
+
     // --- MODULE 3 : CLINIQUES / OFFRES / CANDIDATURES ---
     case 'offers':
         $auth->requireAuth();
@@ -450,6 +459,24 @@ switch ($action) {
         $auth->requireAuth();
         if ($method === 'POST') {
             $res = $front->submitCandidature((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=offers', $res);
+        }
+        header('Location: index.php?action=offers');
+        break;
+
+    case 'update_candidature':
+        $auth->requireAuth();
+        if ($method === 'POST') {
+            $res = $front->updateUserCandidature((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=offers', $res);
+        }
+        header('Location: index.php?action=offers');
+        break;
+
+    case 'delete_candidature':
+        $auth->requireAuth();
+        if ($method === 'POST') {
+            $res = $front->deleteUserCandidature((int) $_SESSION['user_id'], (int) ($_POST['candidature_id'] ?? 0));
             $redirectWithFlash('index.php?action=offers', $res);
         }
         header('Location: index.php?action=offers');
@@ -502,6 +529,24 @@ switch ($action) {
         header('Location: index.php?action=store');
         break;
 
+    case 'order_update':
+        $auth->requireAuth();
+        if ($method === 'POST') {
+            $res = $front->updateUserOrder((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=store', $res);
+        }
+        header('Location: index.php?action=store');
+        break;
+
+    case 'order_delete':
+        $auth->requireAuth();
+        if ($method === 'POST') {
+            $res = $front->deleteUserOrder((int) $_SESSION['user_id'], (int) ($_POST['order_id'] ?? 0));
+            $redirectWithFlash('index.php?action=store', $res);
+        }
+        header('Location: index.php?action=store');
+        break;
+
     // --- MODULE 6 : CHAT IA ORIENTATION SYMPTOMES + SECRETAIRE IA ---
     case 'assistant':
         $auth->requireAuth();
@@ -531,7 +576,7 @@ switch ($action) {
     case 'admin_space':
         $auth->requireRole('admin');
         $tab = trim((string) ($_GET['tab'] ?? 'users'));
-        if (!in_array($tab, ['users', 'rdv', 'clinics', 'store'], true)) {
+        if (!in_array($tab, ['users', 'rdv', 'clinics', 'store', 'fiches'], true)) {
             $tab = 'users';
         }
         $search = trim((string) ($_GET['q'] ?? ''));
@@ -546,6 +591,7 @@ switch ($action) {
             'search'       => $search,
             'roleFilter'   => $roleFilter,
             'governorates' => AuthController::ALLOWED_GOVERNORATES,
+            'bloodGroups'  => AuthController::ALLOWED_BLOOD_GROUPS,
             'flashSuccess' => $flashSuccess,
             'errors'       => $flashErrors,
         ] + $dashboard, 'layout_admin');
@@ -578,6 +624,15 @@ switch ($action) {
         header('Location: index.php?action=admin_space&tab=users');
         break;
 
+    case 'admin_rdv_create':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->createAppointment($_POST);
+            $redirectWithFlash('index.php?action=admin_space&tab=rdv', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=rdv');
+        break;
+
     case 'admin_rdv_delete':
         $auth->requireRole('admin');
         if ($method === 'POST') {
@@ -591,6 +646,24 @@ switch ($action) {
         $auth->requireRole('admin');
         if ($method === 'POST') {
             $res = $admin->createCategory($_POST);
+            $redirectWithFlash('index.php?action=admin_space&tab=store', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=store');
+        break;
+
+    case 'admin_category_update':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->updateCategory($_POST);
+            $redirectWithFlash('index.php?action=admin_space&tab=store', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=store');
+        break;
+
+    case 'admin_category_delete':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->deleteCategory((int) ($_POST['category_id'] ?? 0));
             $redirectWithFlash('index.php?action=admin_space&tab=store', $res);
         }
         header('Location: index.php?action=admin_space&tab=store');
@@ -623,10 +696,46 @@ switch ($action) {
         header('Location: index.php?action=admin_space&tab=clinics');
         break;
 
+    case 'admin_offer_update':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->updateClinicOffer($_POST);
+            $redirectWithFlash('index.php?action=admin_space&tab=clinics', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=clinics');
+        break;
+
+    case 'admin_offer_delete':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->deleteClinicOffer((int) ($_POST['offer_id'] ?? 0));
+            $redirectWithFlash('index.php?action=admin_space&tab=clinics', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=clinics');
+        break;
+
+    case 'admin_candidature_create':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->createCandidature($_POST);
+            $redirectWithFlash('index.php?action=admin_space&tab=clinics', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=clinics');
+        break;
+
     case 'admin_candidature_status':
         $auth->requireRole('admin');
         if ($method === 'POST') {
             $res = $admin->updateCandidatureStatus((int) ($_POST['candidature_id'] ?? 0), (string) ($_POST['status'] ?? ''));
+            $redirectWithFlash('index.php?action=admin_space&tab=clinics', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=clinics');
+        break;
+
+    case 'admin_candidature_delete':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->deleteCandidature((int) ($_POST['candidature_id'] ?? 0));
             $redirectWithFlash('index.php?action=admin_space&tab=clinics', $res);
         }
         header('Location: index.php?action=admin_space&tab=clinics');
@@ -657,6 +766,69 @@ switch ($action) {
             $redirectWithFlash('index.php?action=admin_space&tab=store', $res);
         }
         header('Location: index.php?action=admin_space&tab=store');
+        break;
+
+    case 'admin_order_delete':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->deleteOrder((int) ($_POST['order_id'] ?? 0));
+            $redirectWithFlash('index.php?action=admin_space&tab=store', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=store');
+        break;
+
+    case 'admin_fiche_create':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->createFiche($_POST, (int) $_SESSION['user_id']);
+            $redirectWithFlash('index.php?action=admin_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=fiches');
+        break;
+
+    case 'admin_fiche_update':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->updateFiche($_POST, (int) $_SESSION['user_id']);
+            $redirectWithFlash('index.php?action=admin_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=fiches');
+        break;
+
+    case 'admin_fiche_delete':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->deleteFiche((int) ($_POST['fiche_id'] ?? 0));
+            $redirectWithFlash('index.php?action=admin_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=fiches');
+        break;
+
+    case 'admin_ordonnance_create':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->createOrdonnance($_POST, (int) $_SESSION['user_id']);
+            $redirectWithFlash('index.php?action=admin_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=fiches');
+        break;
+
+    case 'admin_ordonnance_update':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->updateOrdonnance($_POST);
+            $redirectWithFlash('index.php?action=admin_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=fiches');
+        break;
+
+    case 'admin_ordonnance_delete':
+        $auth->requireRole('admin');
+        if ($method === 'POST') {
+            $res = $admin->deleteOrdonnance((int) ($_POST['entry_id'] ?? 0));
+            $redirectWithFlash('index.php?action=admin_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=admin_space&tab=fiches');
         break;
 
     // --- ESPACE MEDECIN : AGENDA, SECRETAIRE & FICHES PATIENTS ---
@@ -791,6 +963,33 @@ switch ($action) {
         header('Location: index.php?action=doctor_space&tab=fiches');
         break;
 
+    case 'doctor_delete_fiche':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $front->deleteCabinetFiche((int) $_SESSION['user_id'], (int) ($_POST['fiche_id'] ?? 0));
+            $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=fiches');
+        break;
+
+    case 'doctor_update_ordonnance':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $front->updateOrdonnanceEntry((int) $_SESSION['user_id'], $_POST);
+            $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=fiches');
+        break;
+
+    case 'doctor_delete_ordonnance':
+        $auth->requireRole('doctor');
+        if ($method === 'POST') {
+            $res = $front->deleteOrdonnanceEntry((int) $_SESSION['user_id'], (int) ($_POST['entry_id'] ?? 0));
+            $redirectWithFlash('index.php?action=doctor_space&tab=fiches', $res);
+        }
+        header('Location: index.php?action=doctor_space&tab=fiches');
+        break;
+
     // --- ESPACE SECRETAIRE : AGENDA DU MEDECIN & FICHES ADMINISTRATIVES ---
     case 'secretary_space':
         $auth->requireRole('secretary');
@@ -860,6 +1059,26 @@ switch ($action) {
         header('Location: index.php?action=clinic_space');
         break;
 
+    case 'clinic_offer_update':
+        $auth->requireRole('clinic');
+        if ($method === 'POST') {
+            $clinic = $auth->findById((int) $_SESSION['user_id']);
+            $res = $front->updateOfferByClinic($clinic, $_POST);
+            $redirectWithFlash('index.php?action=clinic_space', $res);
+        }
+        header('Location: index.php?action=clinic_space');
+        break;
+
+    case 'clinic_offer_delete':
+        $auth->requireRole('clinic');
+        if ($method === 'POST') {
+            $clinic = $auth->findById((int) $_SESSION['user_id']);
+            $res = $front->deleteOfferByClinic($clinic, (int) ($_POST['offer_id'] ?? 0));
+            $redirectWithFlash('index.php?action=clinic_space', $res);
+        }
+        header('Location: index.php?action=clinic_space');
+        break;
+
     case 'clinic_candidature_status':
         $auth->requireRole('clinic');
         if ($method === 'POST') {
@@ -869,6 +1088,16 @@ switch ($action) {
                 (int) ($_POST['candidature_id'] ?? 0),
                 (string) ($_POST['status'] ?? '')
             );
+            $redirectWithFlash('index.php?action=clinic_space', $res);
+        }
+        header('Location: index.php?action=clinic_space');
+        break;
+
+    case 'clinic_candidature_delete':
+        $auth->requireRole('clinic');
+        if ($method === 'POST') {
+            $clinic = $auth->findById((int) $_SESSION['user_id']);
+            $res = $front->deleteCandidatureByClinic($clinic, (int) ($_POST['candidature_id'] ?? 0));
             $redirectWithFlash('index.php?action=clinic_space', $res);
         }
         header('Location: index.php?action=clinic_space');

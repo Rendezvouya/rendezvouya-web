@@ -67,10 +67,10 @@ $flashSuccess = $flashSuccess ?? '';
                         </div>
 
                         <?php if ($prod->getStock() > 0): ?>
-                            <form method="POST" action="index.php?action=cart_add" class="inline-form mt-16">
+                            <form method="POST" action="index.php?action=cart_add" class="inline-form mt-16" data-validate="true" novalidate>
                                 <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                                 <input type="hidden" name="product_id" value="<?= $prod->getId() ?>">
-                                <input type="number" name="qty" value="1" min="1" max="<?= $prod->getStock() ?>" style="width:80px;">
+                                <input type="number" name="qty" value="1" min="1" max="<?= $prod->getStock() ?>" style="width:80px;" required data-validate-type="positive_number">
                                 <button type="submit" class="btn btn-primary btn-sm">Ajouter au panier</button>
                             </form>
                         <?php endif; ?>
@@ -190,6 +190,7 @@ $flashSuccess = $flashSuccess ?? '';
                         <th scope="col">Total</th>
                         <th scope="col">Statut</th>
                         <th scope="col">Date</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -200,6 +201,45 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Total"><?= number_format($ord->getTotalTnd(), 2) ?> TND</td>
                             <td data-label="Statut"><span class="badge"><?= $e($ord->getStatus()) ?></span></td>
                             <td data-label="Date"><?= $e($ord->getCreatedAt()) ?></td>
+                            <td data-label="Actions">
+                                <?php if ($ord->getStatus() === 'pending'): ?>
+                                    <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-start;">
+                                        <details>
+                                            <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier livraison</summary>
+                                            <form method="POST" action="index.php?action=order_update" class="form-stack mt-16" style="min-width:220px;" data-validate="true" novalidate>
+                                                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                                <input type="hidden" name="order_id" value="<?= $ord->getId() ?>">
+                                                <div class="form-group">
+                                                    <label>Téléphone *</label>
+                                                    <input type="tel" name="customer_phone" value="<?= $e($ord->getCustomerPhone()) ?>" required data-validate-type="phone">
+                                                    <small class="field-error"></small>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Gouvernorat</label>
+                                                    <select name="governorate">
+                                                        <?php foreach ($govs as $gov): ?>
+                                                            <option value="<?= $e($gov) ?>" <?= $ord->getGovernorate() === $gov ? 'selected' : '' ?>><?= $e($gov) ?></option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Adresse (min. 8 car.) *</label>
+                                                    <input type="text" name="delivery_address" value="<?= $e($ord->getDeliveryAddress()) ?>" required data-validate-minlen="8">
+                                                    <small class="field-error"></small>
+                                                </div>
+                                                <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                            </form>
+                                        </details>
+                                        <form method="POST" action="index.php?action=order_delete" class="inline-form" data-confirm="Annuler et supprimer cette commande ?">
+                                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                            <input type="hidden" name="order_id" value="<?= $ord->getId() ?>">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
+                                        </form>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="muted">—</span>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

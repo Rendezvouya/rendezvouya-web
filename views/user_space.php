@@ -112,6 +112,12 @@ require __DIR__ . '/includes/calendar.php';
                                             <button type="submit" class="btn btn-outline-danger btn-sm">Annuler</button>
                                         </form>
                                     </div>
+                                <?php elseif ($rdv->getStatus() === 'cancelled'): ?>
+                                    <form method="POST" action="index.php?action=delete_rdv" class="inline-form" data-confirm="Supprimer définitivement ce rendez-vous annulé ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="appointment_id" value="<?= $rdv->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
                                 <?php endif; ?>
                             </td>
                         </tr>

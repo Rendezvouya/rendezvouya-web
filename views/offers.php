@@ -113,6 +113,7 @@ $flashSuccess = $flashSuccess ?? '';
                         <th scope="col">Expérience</th>
                         <th scope="col">Statut</th>
                         <th scope="col">Date</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -123,6 +124,39 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Expérience"><?= $cand->getExperienceYears() ?> ans</td>
                             <td data-label="Statut"><span class="badge"><?= $e($cand->getStatus()) ?></span></td>
                             <td data-label="Date"><?= $e($cand->getCreatedAt()) ?></td>
+                            <td data-label="Actions">
+                                <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-start;">
+                                    <?php if ($cand->getStatus() === 'pending'): ?>
+                                        <details>
+                                            <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier</summary>
+                                            <form method="POST" action="index.php?action=update_candidature" class="form-stack mt-16" style="min-width:230px;" data-validate="true" novalidate>
+                                                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                                <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
+                                                <div class="form-group">
+                                                    <label>Téléphone *</label>
+                                                    <input type="tel" name="applicant_phone" value="<?= $e($cand->getApplicantPhone()) ?>" required data-validate-type="phone">
+                                                    <small class="field-error"></small>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Expérience (ans) *</label>
+                                                    <input type="number" name="experience_years" min="0" max="50" value="<?= $cand->getExperienceYears() ?>" required>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Motivation *</label>
+                                                    <textarea name="motivation" rows="2" required data-validate-minlen="15"><?= $e($cand->getMotivation()) ?></textarea>
+                                                    <small class="field-error"></small>
+                                                </div>
+                                                <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                            </form>
+                                        </details>
+                                    <?php endif; ?>
+                                    <form method="POST" action="index.php?action=delete_candidature" class="inline-form" data-confirm="Retirer cette candidature ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Retirer</button>
+                                    </form>
+                                </div>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

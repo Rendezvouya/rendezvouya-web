@@ -238,6 +238,50 @@ foreach ($cabinetFiches as $f) {
                     <span class="badge badge-info"><?= $e($selectedFiche['cnam_status']) ?></span>
                 </div>
 
+                <div style="display:flex;gap:0.5rem;align-items:flex-start;flex-wrap:wrap;margin-bottom:1rem;">
+                    <details>
+                        <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier la fiche</summary>
+                        <form method="POST" action="index.php?action=cabinet_save_fiche" class="form-stack mt-16" data-validate="true" novalidate>
+                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                            <input type="hidden" name="patient_id" value="<?= (int) $selectedFiche['patient_id'] ?>">
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label>Statut CNAM</label>
+                                    <input type="text" name="cnam_status" value="<?= $e($selectedFiche['cnam_status']) ?>">
+                                </div>
+                                <div class="form-group">
+                                    <label>Groupe sanguin</label>
+                                    <select name="blood_group">
+                                        <?php foreach ($bloodGroups as $bg): ?>
+                                            <option value="<?= $e($bg) ?>" <?= $selectedFiche['blood_group'] === $bg ? 'selected' : '' ?>><?= $bg === '' ? 'Non renseigné' : $e($bg) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-row-2">
+                                <div class="form-group">
+                                    <label>Allergies</label>
+                                    <input type="text" name="allergies" value="<?= $e($selectedFiche['allergies']) ?>">
+                                </div>
+                                <div class="form-group">
+                                    <label>Antécédents</label>
+                                    <input type="text" name="chronic_conditions" value="<?= $e($selectedFiche['chronic_conditions']) ?>">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Notes administratives</label>
+                                <input type="text" name="admin_notes" value="<?= $e($selectedFiche['admin_notes']) ?>">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer la fiche</button>
+                        </form>
+                    </details>
+                    <form method="POST" action="index.php?action=doctor_delete_fiche" class="inline-form" data-confirm="Supprimer définitivement cette fiche patient et ses ordonnances ?">
+                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                        <input type="hidden" name="fiche_id" value="<?= (int) $selectedFiche['id'] ?>">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer la fiche</button>
+                    </form>
+                </div>
+
                 <div class="grid-3 mb-16" style="font-size:0.88rem;">
                     <div class="history-item"><strong>Groupe sanguin</strong><br><?= $e($selectedFiche['blood_group'] ?: 'Non renseigné') ?></div>
                     <div class="history-item"><strong>Allergies</strong><br><?= $e($selectedFiche['allergies'] ?: 'Aucune') ?></div>
@@ -261,6 +305,41 @@ foreach ($cabinetFiches as $f) {
                                 </div>
                                 <div style="margin-top:0.35rem;"><strong>Diagnostic :</strong> <?= $e($en['diagnosis']) ?></div>
                                 <div style="margin-top:0.25rem;white-space:pre-line;"><strong>Ordonnance :</strong><br><?= $e($en['ordonnance']) ?></div>
+                                <div style="display:flex;gap:0.5rem;align-items:flex-start;flex-wrap:wrap;margin-top:0.6rem;">
+                                    <details>
+                                        <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier</summary>
+                                        <form method="POST" action="index.php?action=doctor_update_ordonnance" class="form-stack mt-16" data-validate="true" novalidate>
+                                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                            <input type="hidden" name="entry_id" value="<?= (int) $en['id'] ?>">
+                                            <div class="form-row-2">
+                                                <div class="form-group">
+                                                    <label>Date consultation</label>
+                                                    <input type="date" name="visit_date" value="<?= $e($en['visit_date']) ?>" required>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Constantes</label>
+                                                    <input type="text" name="vitals" value="<?= $e($en['vitals']) ?>">
+                                                </div>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Diagnostic *</label>
+                                                <input type="text" name="diagnosis" value="<?= $e($en['diagnosis']) ?>" required data-validate-minlen="3">
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Ordonnance *</label>
+                                                <textarea name="ordonnance" rows="2" required data-validate-minlen="3"><?= $e($en['ordonnance']) ?></textarea>
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                        </form>
+                                    </details>
+                                    <form method="POST" action="index.php?action=doctor_delete_ordonnance" class="inline-form" data-confirm="Supprimer cette ordonnance ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="entry_id" value="<?= (int) $en['id'] ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>

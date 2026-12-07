@@ -9,6 +9,8 @@ require_once __DIR__ . '/../models/ClinicOfferModel.php';
 require_once __DIR__ . '/../models/CandidatureModel.php';
 require_once __DIR__ . '/../models/ProductModel.php';
 require_once __DIR__ . '/../models/OrderModel.php';
+require_once __DIR__ . '/../models/PatientFicheModel.php';
+require_once __DIR__ . '/../models/FicheEntryModel.php';
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/AuthController.php';
 
@@ -62,13 +64,49 @@ class AdminController extends BaseController
         )->fetchAll();
         $products = array_map(static fn (array $r): ProductModel => ProductModel::fromArray($r), $prodRows);
 
-        $orderRows = $this->db->query('SELECT * FROM orders ORDER BY id DESC LIMIT 20')->fetchAll();
+        $orderRows = $this->db->query(
+            'SELECT o.*, u.full_name AS account_name
+             FROM orders o
+             JOIN users u ON o.user_id = u.id
+             ORDER BY o.id DESC LIMIT 20'
+        )->fetchAll();
         $orders = array_map(static fn (array $r): OrderModel => OrderModel::fromArray($r), $orderRows);
 
-        $categories = $this->db->query('SELECT * FROM product_categories ORDER BY id ASC')->fetchAll();
+        $categories = $this->db->query(
+            'SELECT c.*, COUNT(p.id) AS product_count
+             FROM product_categories c
+             LEFT JOIN products p ON p.category_id = c.id
+             GROUP BY c.id
+             ORDER BY c.id ASC'
+        )->fetchAll();
 
         $totalAppointments = (int) $this->db->query('SELECT COUNT(*) FROM appointments')->fetchColumn();
         $totalOrders = (int) $this->db->query('SELECT COUNT(*) FROM orders')->fetchColumn();
+
+        $patientsList = $this->db->query("SELECT id, full_name FROM users WHERE role = 'user' ORDER BY full_name ASC")->fetchAll();
+        $doctorsList = $this->db->query("SELECT id, doctor_title, full_name, specialty FROM users WHERE role = 'doctor' ORDER BY full_name ASC")->fetchAll();
+        $applicantsList = $this->db->query("SELECT id, full_name, role, email FROM users WHERE role IN ('user','doctor','secretary') ORDER BY full_name ASC")->fetchAll();
+
+        $ficheRows = $this->db->query(
+            "SELECT pf.*, TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name, p.full_name AS patient_name, COUNT(fe.id) AS entry_count
+             FROM patient_fiches pf
+             INNER JOIN users d ON d.id = pf.doctor_id
+             INNER JOIN users p ON p.id = pf.patient_id
+             LEFT JOIN fiche_entries fe ON fe.fiche_id = pf.id
+             GROUP BY pf.id
+             ORDER BY pf.id DESC LIMIT 20"
+        )->fetchAll();
+        $fiches = array_map(static fn (array $r): PatientFicheModel => PatientFicheModel::fromArray($r), $ficheRows);
+
+        $entryRows = $this->db->query(
+            "SELECT fe.*, p.full_name AS patient_name, TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name
+             FROM fiche_entries fe
+             INNER JOIN patient_fiches pf ON pf.id = fe.fiche_id
+             INNER JOIN users p ON p.id = pf.patient_id
+             INNER JOIN users d ON d.id = pf.doctor_id
+             ORDER BY fe.visit_date DESC, fe.id DESC LIMIT 20"
+        )->fetchAll();
+        $ficheEntries = array_map(static fn (array $r): FicheEntryModel => FicheEntryModel::fromArray($r), $entryRows);
 
         return [
             'stats' => [
@@ -80,14 +118,84 @@ class AdminController extends BaseController
                 'appointments'  => $totalAppointments,
                 'orders'        => $totalOrders,
             ],
-            'users'        => $users,
-            'appointments' => $appointments,
-            'offers'       => $offers,
-            'candidatures' => $candidatures,
-            'products'     => $products,
-            'orders'       => $orders,
-            'categories'   => $categories,
+            'users'          => $users,
+            'appointments'   => $appointments,
+            'offers'         => $offers,
+            'candidatures'   => $candidatures,
+            'products'       => $products,
+            'orders'         => $orders,
+            'categories'     => $categories,
+            'fiches'         => $fiches,
+            'ficheEntries'   => $ficheEntries,
+            'patientsList'   => $patientsList,
+            'doctorsList'    => $doctorsList,
+            'applicantsList' => $applicantsList,
         ];
+    }
+
+    public function createAppointment(array $post): array
+    {
+        $this->auth->requireRole('admin');
+        $patientId = (int) ($post['patient_id'] ?? 0);
+        $doctorId = (int) ($post['doctor_id'] ?? 0);
+        $date = trim((string) ($post['appointment_date'] ?? ''));
+        $time = trim((string) ($post['appointment_time'] ?? ''));
+        $reason = trim((string) ($post['visit_reason'] ?? ''));
+        $status = trim((string) ($post['status'] ?? 'confirmed'));
+
+        $patient = $this->auth->findById($patientId);
+        $doctor = $this->auth->findById($doctorId);
+        $errors = [];
+
+        if ($patient === null || $patient->getRole() !== 'user') {
+            $errors[] = 'Patient sélectionné invalide.';
+        }
+        if ($doctor === null || $doctor->getRole() !== 'doctor') {
+            $errors[] = 'Médecin sélectionné invalide.';
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d')) {
+            $errors[] = 'La date du rendez-vous doit être aujourd\'hui ou future.';
+        }
+        if (!preg_match('/^\d{2}:\d{2}$/', $time)) {
+            $errors[] = 'Heure invalide (format HH:MM).';
+        }
+        if (mb_strlen($reason) < 3 || mb_strlen($reason) > 150) {
+            $errors[] = 'Motif invalide (3 à 150 caractères).';
+        }
+        if (!in_array($status, ['confirmed', 'pending'], true)) {
+            $status = 'confirmed';
+        }
+
+        if (empty($errors)) {
+            $check = $this->db->prepare(
+                "SELECT COUNT(*) FROM appointments
+                 WHERE doctor_id = :doc_id AND appointment_date = :dt AND appointment_time = :tm AND status != 'cancelled'"
+            );
+            $check->execute([':doc_id' => $doctorId, ':dt' => $date, ':tm' => $time]);
+            if ((int) $check->fetchColumn() > 0) {
+                $errors[] = 'Ce créneau est déjà occupé chez ce médecin.';
+            }
+        }
+
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            "INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, visit_reason, cnam_card_type, estimated_reimbursement, patient_pay_rest, status, notes)
+             VALUES (:pid, :did, :dt, :tm, :reason, 'none', 0.00, :rest, :st, '')"
+        );
+        $stmt->execute([
+            ':pid'    => $patientId,
+            ':did'    => $doctorId,
+            ':dt'     => $date,
+            ':tm'     => $time,
+            ':reason' => $reason,
+            ':rest'   => $doctor->getConsultationFee(),
+            ':st'     => $status,
+        ]);
+
+        return ['success' => true, 'message' => "Rendez-vous créé pour {$patient->getFullName()} le {$date} à {$time}."];
     }
 
     public function deleteAppointment(int $id): array
@@ -114,6 +222,33 @@ class AdminController extends BaseController
             return ['success' => false, 'errors' => ['Une catégorie avec ce nom existe déjà.']];
         }
         return ['success' => true, 'message' => "Catégorie « {$name} » créée."];
+    }
+
+    public function updateCategory(array $post): array
+    {
+        $this->auth->requireRole('admin');
+        $id = (int) ($post['category_id'] ?? 0);
+        $name = trim((string) ($post['name'] ?? ''));
+        $desc = trim((string) ($post['description'] ?? ''));
+        if ($id <= 0 || mb_strlen($name) < 3) {
+            return ['success' => false, 'errors' => ['Nom de catégorie requis (min 3 caractères).']];
+        }
+        $slug = strtolower(trim((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $name), '-'));
+        $stmt = $this->db->prepare('UPDATE product_categories SET name = :name, slug = :slug, description = :desc WHERE id = :id');
+        try {
+            $stmt->execute([':name' => $name, ':slug' => $slug, ':desc' => $desc, ':id' => $id]);
+        } catch (PDOException $e) {
+            return ['success' => false, 'errors' => ['Une catégorie avec ce nom existe déjà.']];
+        }
+        return ['success' => true, 'message' => "Catégorie #{$id} « {$name} » mise à jour."];
+    }
+
+    public function deleteCategory(int $id): array
+    {
+        $this->auth->requireRole('admin');
+        $stmt = $this->db->prepare('DELETE FROM product_categories WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return ['success' => true, 'message' => "Catégorie #{$id} supprimée."];
     }
 
     public function updateProduct(array $post): array
@@ -186,6 +321,133 @@ class AdminController extends BaseController
         return ['success' => true, 'message' => "Offre « {$title} » publiée."];
     }
 
+    public function updateClinicOffer(array $post): array
+    {
+        $this->auth->requireRole('admin');
+        $id = (int) ($post['offer_id'] ?? 0);
+        $clinic = trim((string) ($post['clinic_name'] ?? ''));
+        $title = trim((string) ($post['title'] ?? ''));
+        $specialty = trim((string) ($post['specialty'] ?? ''));
+        $governorate = trim((string) ($post['governorate'] ?? 'Tunis'));
+        $contract = trim((string) ($post['contract_type'] ?? 'CDI'));
+        $salary = trim((string) ($post['salary_range'] ?? ''));
+        $desc = trim((string) ($post['description'] ?? ''));
+        $status = trim((string) ($post['status'] ?? 'open'));
+
+        $errors = [];
+        if ($id <= 0) {
+            $errors[] = 'Offre invalide.';
+        }
+        if (mb_strlen($clinic) < 3) {
+            $errors[] = 'Nom de clinique requis.';
+        }
+        if (mb_strlen($title) < 4) {
+            $errors[] = 'Intitulé du poste requis.';
+        }
+        if (mb_strlen($specialty) < 2) {
+            $errors[] = 'Spécialité requise.';
+        }
+        if (mb_strlen($desc) < 10) {
+            $errors[] = 'Description requise (min 10 caractères).';
+        }
+        if (!in_array($status, ['open', 'closed'], true)) {
+            $status = 'open';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'UPDATE clinic_offers
+             SET clinic_name = :clinic, title = :title, specialty = :spec, governorate = :gov,
+                 contract_type = :contract, salary_range = :salary, description = :desc, status = :st
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':clinic'   => $clinic,
+            ':title'    => $title,
+            ':spec'     => $specialty,
+            ':gov'      => $governorate,
+            ':contract' => $contract !== '' ? $contract : 'CDI',
+            ':salary'   => $salary,
+            ':desc'     => $desc,
+            ':st'       => $status,
+            ':id'       => $id,
+        ]);
+
+        return ['success' => true, 'message' => "Offre #{$id} « {$title} » mise à jour."];
+    }
+
+    public function deleteClinicOffer(int $id): array
+    {
+        $this->auth->requireRole('admin');
+        $stmt = $this->db->prepare('DELETE FROM clinic_offers WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return ['success' => true, 'message' => "Offre clinique #{$id} supprimée."];
+    }
+
+    public function createCandidature(array $post): array
+    {
+        $this->auth->requireRole('admin');
+        $offerId = (int) ($post['offer_id'] ?? 0);
+        $userId = (int) ($post['user_id'] ?? 0);
+        $phone = preg_replace('/\s+/', '', trim((string) ($post['applicant_phone'] ?? '')));
+        $exp = (int) ($post['experience_years'] ?? 0);
+        $motivation = trim((string) ($post['motivation'] ?? ''));
+
+        $applicant = $this->auth->findById($userId);
+        $offerStmt = $this->db->prepare("SELECT id, title, specialty, status FROM clinic_offers WHERE id = :id LIMIT 1");
+        $offerStmt->execute([':id' => $offerId]);
+        $offer = $offerStmt->fetch();
+
+        $errors = [];
+        if (!$offer) {
+            $errors[] = 'Offre clinique introuvable.';
+        } elseif ($offer['status'] !== 'open') {
+            $errors[] = 'Impossible de créer une candidature sur une offre clôturée.';
+        }
+        if ($applicant === null) {
+            $errors[] = 'Candidat introuvable.';
+        }
+        if (!preg_match('/^[0-9]{8}$/', (string) $phone)) {
+            $errors[] = 'Téléphone invalide (8 chiffres requis).';
+        }
+        if ($exp < 0 || $exp > 50) {
+            $errors[] = 'Expérience invalide (0 à 50 ans).';
+        }
+        if (mb_strlen($motivation) < 15) {
+            $errors[] = 'La motivation doit contenir au moins 15 caractères.';
+        }
+        if (empty($errors)) {
+            $dup = $this->db->prepare('SELECT COUNT(*) FROM candidatures WHERE offer_id = :oid AND user_id = :uid');
+            $dup->execute([':oid' => $offerId, ':uid' => $userId]);
+            if ((int) $dup->fetchColumn() > 0) {
+                $errors[] = 'Ce candidat a déjà postulé à cette offre.';
+            }
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $spec = $applicant->getSpecialty() !== '' ? $applicant->getSpecialty() : (string) $offer['specialty'];
+        $stmt = $this->db->prepare(
+            "INSERT INTO candidatures (offer_id, user_id, applicant_name, applicant_email, applicant_phone, specialty, experience_years, motivation, status)
+             VALUES (:oid, :uid, :name, :email, :phone, :spec, :exp, :mot, 'pending')"
+        );
+        $stmt->execute([
+            ':oid'   => $offerId,
+            ':uid'   => $userId,
+            ':name'  => $applicant->getDisplayName(),
+            ':email' => $applicant->getEmail(),
+            ':phone' => $phone,
+            ':spec'  => $spec !== '' ? $spec : 'Médecine Générale',
+            ':exp'   => $exp,
+            ':mot'   => $motivation,
+        ]);
+
+        return ['success' => true, 'message' => "Candidature enregistrée pour {$applicant->getDisplayName()}."];
+    }
+
     public function updateCandidatureStatus(int $id, string $status): array
     {
         $this->auth->requireRole('admin');
@@ -195,6 +457,14 @@ class AdminController extends BaseController
         $stmt = $this->db->prepare('UPDATE candidatures SET status = :st WHERE id = :id');
         $stmt->execute([':st' => $status, ':id' => $id]);
         return ['success' => true, 'message' => "Candidature #{$id} mise à jour ({$status})."];
+    }
+
+    public function deleteCandidature(int $id): array
+    {
+        $this->auth->requireRole('admin');
+        $stmt = $this->db->prepare('DELETE FROM candidatures WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return ['success' => true, 'message' => "Candidature #{$id} supprimée."];
     }
 
     public function createProduct(array $post): array
@@ -264,5 +534,204 @@ class AdminController extends BaseController
         $stmt = $this->db->prepare('UPDATE orders SET status = :st WHERE id = :id');
         $stmt->execute([':st' => $status, ':id' => $id]);
         return ['success' => true, 'message' => "Commande #{$id} passée en statut « {$status} »."];
+    }
+
+    public function deleteOrder(int $id): array
+    {
+        $this->auth->requireRole('admin');
+        $stmt = $this->db->prepare('DELETE FROM orders WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return ['success' => true, 'message' => "Commande #{$id} supprimée."];
+    }
+
+    // ------------------------------------------------------------------------
+    // MODULE 4 : DOSSIERS PATIENTS (patient_fiches) & ORDONNANCES (fiche_entries)
+    // ------------------------------------------------------------------------
+
+    public function createFiche(array $post, int $adminId): array
+    {
+        $this->auth->requireRole('admin');
+        $doctorId = (int) ($post['doctor_id'] ?? 0);
+        $patientId = (int) ($post['patient_id'] ?? 0);
+        $cnam = trim((string) ($post['cnam_status'] ?? 'Non vérifié'));
+        $blood = trim((string) ($post['blood_group'] ?? ''));
+        $allergies = trim((string) ($post['allergies'] ?? ''));
+        $chronic = trim((string) ($post['chronic_conditions'] ?? ''));
+        $notes = trim((string) ($post['admin_notes'] ?? ''));
+
+        $doctor = $this->auth->findById($doctorId);
+        $patient = $this->auth->findById($patientId);
+        $errors = [];
+        if ($doctor === null || $doctor->getRole() !== 'doctor') {
+            $errors[] = 'Médecin sélectionné invalide.';
+        }
+        if ($patient === null || $patient->getRole() !== 'user') {
+            $errors[] = 'Patient sélectionné invalide.';
+        }
+        if (!in_array($blood, AuthController::ALLOWED_BLOOD_GROUPS, true)) {
+            $blood = '';
+        }
+        if (empty($errors)) {
+            $dup = $this->db->prepare('SELECT COUNT(*) FROM patient_fiches WHERE doctor_id = :did AND patient_id = :pid');
+            $dup->execute([':did' => $doctorId, ':pid' => $patientId]);
+            if ((int) $dup->fetchColumn() > 0) {
+                $errors[] = 'Une fiche existe déjà pour ce patient chez ce médecin.';
+            }
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO patient_fiches (doctor_id, patient_id, cnam_status, blood_group, allergies, chronic_conditions, admin_notes, updated_by)
+             VALUES (:did, :pid, :cnam, :bg, :all, :chr, :notes, :actor)'
+        );
+        $stmt->execute([
+            ':did'   => $doctorId,
+            ':pid'   => $patientId,
+            ':cnam'  => mb_substr($cnam !== '' ? $cnam : 'Non vérifié', 0, 60),
+            ':bg'    => $blood,
+            ':all'   => $allergies,
+            ':chr'   => $chronic,
+            ':notes' => $notes,
+            ':actor' => $adminId,
+        ]);
+
+        return ['success' => true, 'message' => "Fiche médicale créée pour {$patient->getFullName()}."];
+    }
+
+    public function updateFiche(array $post, int $adminId): array
+    {
+        $this->auth->requireRole('admin');
+        $id = (int) ($post['fiche_id'] ?? 0);
+        $cnam = trim((string) ($post['cnam_status'] ?? 'Non vérifié'));
+        $blood = trim((string) ($post['blood_group'] ?? ''));
+        $allergies = trim((string) ($post['allergies'] ?? ''));
+        $chronic = trim((string) ($post['chronic_conditions'] ?? ''));
+        $notes = trim((string) ($post['admin_notes'] ?? ''));
+
+        if ($id <= 0) {
+            return ['success' => false, 'errors' => ['Fiche invalide.']];
+        }
+        if (!in_array($blood, AuthController::ALLOWED_BLOOD_GROUPS, true)) {
+            $blood = '';
+        }
+
+        $stmt = $this->db->prepare(
+            'UPDATE patient_fiches
+             SET cnam_status = :cnam, blood_group = :bg, allergies = :all, chronic_conditions = :chr, admin_notes = :notes, updated_by = :actor
+             WHERE id = :id'
+        );
+        $stmt->execute([
+            ':cnam'  => mb_substr($cnam !== '' ? $cnam : 'Non vérifié', 0, 60),
+            ':bg'    => $blood,
+            ':all'   => $allergies,
+            ':chr'   => $chronic,
+            ':notes' => $notes,
+            ':actor' => $adminId,
+            ':id'    => $id,
+        ]);
+
+        return ['success' => true, 'message' => "Fiche #{$id} mise à jour."];
+    }
+
+    public function deleteFiche(int $id): array
+    {
+        $this->auth->requireRole('admin');
+        $stmt = $this->db->prepare('DELETE FROM patient_fiches WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return ['success' => true, 'message' => "Fiche #{$id} (et ses ordonnances) supprimée."];
+    }
+
+    public function createOrdonnance(array $post, int $adminId): array
+    {
+        $this->auth->requireRole('admin');
+        $ficheId = (int) ($post['fiche_id'] ?? 0);
+        $visitDate = trim((string) ($post['visit_date'] ?? date('Y-m-d')));
+        $vitals = trim((string) ($post['vitals'] ?? ''));
+        $diagnosis = trim((string) ($post['diagnosis'] ?? ''));
+        $ordonnance = trim((string) ($post['ordonnance'] ?? ''));
+
+        $errors = [];
+        $check = $this->db->prepare('SELECT id FROM patient_fiches WHERE id = :fid');
+        $check->execute([':fid' => $ficheId]);
+        if (!$check->fetch()) {
+            $errors[] = 'Fiche patient introuvable.';
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $visitDate)) {
+            $visitDate = date('Y-m-d');
+        }
+        if (mb_strlen($diagnosis) < 3) {
+            $errors[] = 'Le diagnostic est requis (min 3 caractères).';
+        }
+        if (mb_strlen($ordonnance) < 3) {
+            $errors[] = 'Le contenu de l\'ordonnance est requis (min 3 caractères).';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO fiche_entries (fiche_id, visit_date, vitals, diagnosis, ordonnance, created_by)
+             VALUES (:fid, :vdate, :vitals, :diag, :ord, :actor)'
+        );
+        $stmt->execute([
+            ':fid'    => $ficheId,
+            ':vdate'  => $visitDate,
+            ':vitals' => mb_substr($vitals, 0, 150),
+            ':diag'   => $diagnosis,
+            ':ord'    => $ordonnance,
+            ':actor'  => $adminId,
+        ]);
+
+        return ['success' => true, 'message' => "Ordonnance ajoutée à la fiche #{$ficheId}."];
+    }
+
+    public function updateOrdonnance(array $post): array
+    {
+        $this->auth->requireRole('admin');
+        $id = (int) ($post['entry_id'] ?? 0);
+        $visitDate = trim((string) ($post['visit_date'] ?? date('Y-m-d')));
+        $vitals = trim((string) ($post['vitals'] ?? ''));
+        $diagnosis = trim((string) ($post['diagnosis'] ?? ''));
+        $ordonnance = trim((string) ($post['ordonnance'] ?? ''));
+
+        $errors = [];
+        if ($id <= 0) {
+            $errors[] = 'Ordonnance invalide.';
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $visitDate)) {
+            $visitDate = date('Y-m-d');
+        }
+        if (mb_strlen($diagnosis) < 3) {
+            $errors[] = 'Le diagnostic est requis (min 3 caractères).';
+        }
+        if (mb_strlen($ordonnance) < 3) {
+            $errors[] = 'L\'ordonnance est requise (min 3 caractères).';
+        }
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare(
+            'UPDATE fiche_entries SET visit_date = :vdate, vitals = :vitals, diagnosis = :diag, ordonnance = :ord WHERE id = :id'
+        );
+        $stmt->execute([
+            ':vdate'  => $visitDate,
+            ':vitals' => mb_substr($vitals, 0, 150),
+            ':diag'   => $diagnosis,
+            ':ord'    => $ordonnance,
+            ':id'     => $id,
+        ]);
+
+        return ['success' => true, 'message' => "Ordonnance #{$id} mise à jour."];
+    }
+
+    public function deleteOrdonnance(int $id): array
+    {
+        $this->auth->requireRole('admin');
+        $stmt = $this->db->prepare('DELETE FROM fiche_entries WHERE id = :id');
+        $stmt->execute([':id' => $id]);
+        return ['success' => true, 'message' => "Ordonnance #{$id} supprimée."];
     }
 }

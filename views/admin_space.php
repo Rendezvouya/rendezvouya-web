@@ -13,7 +13,12 @@ $candidatures = $candidatures ?? [];
 $products = $products ?? [];
 /** @var OrderModel[] $orders */
 $orders = $orders ?? [];
+/** @var PatientFicheModel[] $fiches */
+$fiches = $fiches ?? [];
+/** @var FicheEntryModel[] $ficheEntries */
+$ficheEntries = $ficheEntries ?? [];
 $categories = $categories ?? [];
+$bloodGroups = $bloodGroups ?? ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 $govs = $governorates ?? ['Tunis', 'Sfax', 'Sousse', 'Monastir', 'Ariana'];
 $activeTab = $activeTab ?? 'users';
 $search = $search ?? '';
@@ -63,6 +68,7 @@ $flashSuccess = $flashSuccess ?? '';
     <a href="index.php?action=admin_space&tab=rdv" class="admin-tab <?= $activeTab === 'rdv' ? 'active' : '' ?>">Rendez-vous (<?= count($appointments) ?>)</a>
     <a href="index.php?action=admin_space&tab=clinics" class="admin-tab <?= $activeTab === 'clinics' ? 'active' : '' ?>">Cliniques &amp; Offres (<?= count($candidatures) ?>)</a>
     <a href="index.php?action=admin_space&tab=store" class="admin-tab <?= $activeTab === 'store' ? 'active' : '' ?>">Produits &amp; Commandes (<?= count($orders) ?>)</a>
+    <a href="index.php?action=admin_space&tab=fiches" class="admin-tab <?= $activeTab === 'fiches' ? 'active' : '' ?>">Dossiers &amp; Ordonnances (<?= count($fiches) ?>)</a>
 </div>
 
 <?php if ($activeTab === 'users'): ?>
@@ -286,6 +292,65 @@ $flashSuccess = $flashSuccess ?? '';
     </section>
 
 <?php elseif ($activeTab === 'rdv'): ?>
+    <?php
+    $patientsList = $patientsList ?? [];
+    $doctorsList = $doctorsList ?? [];
+    ?>
+    <section class="admin-card mb-20">
+        <div class="admin-card-header">
+            <h2>Ajouter un rendez-vous</h2>
+        </div>
+        <form method="POST" action="index.php?action=admin_rdv_create" class="admin-form-grid" data-validate="true" novalidate>
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+
+            <div class="form-group">
+                <label>Patient *</label>
+                <select name="patient_id" required>
+                    <option value="">— Choisir un patient —</option>
+                    <?php foreach ($patientsList as $pat): ?>
+                        <option value="<?= (int) $pat['id'] ?>"><?= $e($pat['full_name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="field-error"></small>
+            </div>
+            <div class="form-group">
+                <label>Médecin *</label>
+                <select name="doctor_id" required>
+                    <option value="">— Choisir un médecin —</option>
+                    <?php foreach ($doctorsList as $doc): ?>
+                        <option value="<?= (int) $doc['id'] ?>"><?= $e(trim(($doc['doctor_title'] ?? '') . ' ' . $doc['full_name'])) ?> (<?= $e($doc['specialty']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+                <small class="field-error"></small>
+            </div>
+            <div class="form-group">
+                <label>Date *</label>
+                <input type="date" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required data-validate-type="future_date">
+                <small class="field-error"></small>
+            </div>
+            <div class="form-group">
+                <label>Heure *</label>
+                <input type="time" name="appointment_time" value="09:00" required>
+                <small class="field-error"></small>
+            </div>
+            <div class="form-group">
+                <label>Motif *</label>
+                <input type="text" name="visit_reason" placeholder="Ex: Consultation générale" required data-validate-minlen="3">
+                <small class="field-error"></small>
+            </div>
+            <div class="form-group">
+                <label>Statut</label>
+                <select name="status">
+                    <option value="confirmed">confirmed</option>
+                    <option value="pending">pending</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <button type="submit" class="btn btn-primary">Créer le RDV</button>
+            </div>
+        </form>
+    </section>
+
     <section class="admin-card">
         <div class="admin-card-header">
             <h2>Gestion des Rendez-vous</h2>
@@ -338,57 +403,203 @@ $flashSuccess = $flashSuccess ?? '';
     </section>
 
 <?php elseif ($activeTab === 'clinics'): ?>
+    <?php $applicantsList = $applicantsList ?? []; ?>
+    <div class="grid-2 mb-20">
+        <section class="admin-card">
+            <div class="admin-card-header">
+                <h2>Publier une offre clinique</h2>
+            </div>
+            <form method="POST" action="index.php?action=admin_offer_create" class="form-stack" data-validate="true" novalidate>
+                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Nom de la clinique *</label>
+                        <input type="text" name="clinic_name" required data-validate-minlen="3">
+                        <small class="field-error"></small>
+                    </div>
+                    <div class="form-group">
+                        <label>Intitulé du poste *</label>
+                        <input type="text" name="title" required data-validate-minlen="4">
+                        <small class="field-error"></small>
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Spécialité *</label>
+                        <input type="text" name="specialty" required data-validate-minlen="2">
+                        <small class="field-error"></small>
+                    </div>
+                    <div class="form-group">
+                        <label>Gouvernorat</label>
+                        <select name="governorate">
+                            <?php foreach ($govs as $gov): ?>
+                                <option value="<?= $e($gov) ?>"><?= $e($gov) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Contrat</label>
+                        <input type="text" name="contract_type" value="CDI">
+                    </div>
+                    <div class="form-group">
+                        <label>Salaire</label>
+                        <input type="text" name="salary_range" placeholder="ex: 4 000 TND">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description *</label>
+                    <textarea name="description" rows="2" required data-validate-minlen="10"></textarea>
+                    <small class="field-error"></small>
+                </div>
+                <button type="submit" class="btn btn-primary">Publier l'offre</button>
+            </form>
+        </section>
+
+        <section class="admin-card">
+            <div class="admin-card-header">
+                <h2>Ajouter une candidature</h2>
+            </div>
+            <form method="POST" action="index.php?action=admin_candidature_create" class="form-stack" data-validate="true" novalidate>
+                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                <div class="form-group">
+                    <label>Offre clinique *</label>
+                    <select name="offer_id" required>
+                        <option value="">— Choisir une offre —</option>
+                        <?php foreach ($offers as $off): ?>
+                            <option value="<?= $off->getId() ?>"><?= $e($off->getTitle()) ?> (<?= $e($off->getClinicName()) ?> — <?= $e($off->getStatus()) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="field-error"></small>
+                </div>
+                <div class="form-group">
+                    <label>Candidat *</label>
+                    <select name="user_id" required>
+                        <option value="">— Choisir un utilisateur —</option>
+                        <?php foreach ($applicantsList as $app): ?>
+                            <option value="<?= (int) $app['id'] ?>"><?= $e($app['full_name']) ?> (<?= $e($app['role']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="field-error"></small>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Téléphone *</label>
+                        <input type="tel" name="applicant_phone" placeholder="22345678" required data-validate-type="phone">
+                        <small class="field-error"></small>
+                    </div>
+                    <div class="form-group">
+                        <label>Expérience (ans) *</label>
+                        <input type="number" name="experience_years" min="0" max="50" value="2" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Motivation (min. 15 car.) *</label>
+                    <textarea name="motivation" rows="2" required data-validate-minlen="15"></textarea>
+                    <small class="field-error"></small>
+                </div>
+                <button type="submit" class="btn btn-primary">Enregistrer la candidature</button>
+            </form>
+        </section>
+    </div>
+
     <section class="admin-card mb-20">
         <div class="admin-card-header">
-            <h2>Publier une offre clinique</h2>
+            <h2>Offres cliniques publiées (<?= count($offers) ?>)</h2>
         </div>
-        <form method="POST" action="index.php?action=admin_offer_create" class="admin-form-grid" data-validate="true" novalidate>
-            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
-            <div class="form-group">
-                <label>Nom de la clinique *</label>
-                <input type="text" name="clinic_name" required data-validate-minlen="3">
-                <small class="field-error"></small>
-            </div>
-            <div class="form-group">
-                <label>Intitulé du poste *</label>
-                <input type="text" name="title" required data-validate-minlen="4">
-                <small class="field-error"></small>
-            </div>
-            <div class="form-group">
-                <label>Spécialité *</label>
-                <input type="text" name="specialty" required data-validate-minlen="2">
-                <small class="field-error"></small>
-            </div>
-            <div class="form-group">
-                <label>Gouvernorat</label>
-                <select name="governorate">
-                    <?php foreach ($govs as $gov): ?>
-                        <option value="<?= $e($gov) ?>"><?= $e($gov) ?></option>
+        <div tabindex="0" role="region" aria-label="Tableau des offres cliniques" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Poste &amp; Clinique</th>
+                        <th scope="col">Spécialité &amp; Ville</th>
+                        <th scope="col">Contrat / Salaire</th>
+                        <th scope="col">Statut</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($offers as $off): ?>
+                        <tr>
+                            <th scope="row"><?= $e($off->getTitle()) ?><br><small class="muted"><?= $e($off->getClinicName()) ?></small></th>
+                            <td data-label="Spécialité"><?= $e($off->getSpecialty()) ?><br><small class="muted"><?= $e($off->getGovernorate()) ?></small></td>
+                            <td data-label="Contrat"><?= $e($off->getContractType()) ?><br><small class="muted"><?= $e($off->getSalaryRange() ?: '—') ?></small></td>
+                            <td data-label="Statut"><span class="badge <?= $off->getStatus() === 'open' ? 'badge-success' : 'badge-danger' ?>"><?= $e($off->getStatus()) ?></span></td>
+                            <td data-label="Actions">
+                                <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-start;">
+                                    <details>
+                                        <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier</summary>
+                                        <form method="POST" action="index.php?action=admin_offer_update" class="form-stack mt-16" style="min-width:250px;" data-validate="true" novalidate>
+                                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                            <input type="hidden" name="offer_id" value="<?= $off->getId() ?>">
+                                            <div class="form-group">
+                                                <label>Clinique *</label>
+                                                <input type="text" name="clinic_name" value="<?= $e($off->getClinicName()) ?>" required data-validate-minlen="3">
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Poste *</label>
+                                                <input type="text" name="title" value="<?= $e($off->getTitle()) ?>" required data-validate-minlen="4">
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <div class="form-row-2">
+                                                <div class="form-group">
+                                                    <label>Spécialité *</label>
+                                                    <input type="text" name="specialty" value="<?= $e($off->getSpecialty()) ?>" required data-validate-minlen="2">
+                                                    <small class="field-error"></small>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Statut</label>
+                                                    <select name="status">
+                                                        <option value="open" <?= $off->getStatus() === 'open' ? 'selected' : '' ?>>open</option>
+                                                        <option value="closed" <?= $off->getStatus() === 'closed' ? 'selected' : '' ?>>closed</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="form-row-2">
+                                                <div class="form-group">
+                                                    <label>Gouvernorat</label>
+                                                    <select name="governorate">
+                                                        <?php foreach ($govs as $gov): ?>
+                                                            <option value="<?= $e($gov) ?>" <?= $off->getGovernorate() === $gov ? 'selected' : '' ?>><?= $e($gov) ?></option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </div>
+                                                <div class="form-group">
+                                                    <label>Contrat</label>
+                                                    <input type="text" name="contract_type" value="<?= $e($off->getContractType()) ?>">
+                                                </div>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Salaire</label>
+                                                <input type="text" name="salary_range" value="<?= $e($off->getSalaryRange()) ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Description *</label>
+                                                <textarea name="description" rows="2" required data-validate-minlen="10"><?= $e($off->getDescription()) ?></textarea>
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                        </form>
+                                    </details>
+                                    <form method="POST" action="index.php?action=admin_offer_delete" class="inline-form" data-confirm="Supprimer cette offre et ses candidatures ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="offer_id" value="<?= $off->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
                     <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>Contrat</label>
-                <input type="text" name="contract_type" value="CDI">
-            </div>
-            <div class="form-group">
-                <label>Salaire</label>
-                <input type="text" name="salary_range" placeholder="ex: 4 000 TND">
-            </div>
-            <div class="form-group" style="grid-column: 1 / -1;">
-                <label>Description *</label>
-                <textarea name="description" rows="2" required data-validate-minlen="10"></textarea>
-                <small class="field-error"></small>
-            </div>
-            <div class="form-group">
-                <button type="submit" class="btn btn-primary">Publier l'offre</button>
-            </div>
-        </form>
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <section class="admin-card">
         <div class="admin-card-header">
-            <h2>Candidatures reçues</h2>
+            <h2>Candidatures reçues (<?= count($candidatures) ?>)</h2>
         </div>
         <div tabindex="0" role="region" aria-label="Tableau des candidatures" class="table-wrapper">
             <table>
@@ -409,16 +620,23 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Expérience"><?= $cand->getExperienceYears() ?> ans</td>
                             <td data-label="Statut"><span class="badge"><?= $e($cand->getStatus()) ?></span></td>
                             <td data-label="Décision">
-                                <form method="POST" action="index.php?action=admin_candidature_status" class="inline-form">
-                                    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
-                                    <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
-                                    <select name="status" style="width:auto;padding:0.3rem 0.5rem;font-size:0.82rem;">
-                                        <option value="pending" <?= $cand->getStatus() === 'pending' ? 'selected' : '' ?>>pending</option>
-                                        <option value="accepted" <?= $cand->getStatus() === 'accepted' ? 'selected' : '' ?>>accepted</option>
-                                        <option value="rejected" <?= $cand->getStatus() === 'rejected' ? 'selected' : '' ?>>rejected</option>
-                                    </select>
-                                    <button type="submit" class="btn btn-outline btn-sm">Valider</button>
-                                </form>
+                                <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
+                                    <form method="POST" action="index.php?action=admin_candidature_status" class="inline-form">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
+                                        <select name="status" style="width:auto;padding:0.3rem 0.5rem;font-size:0.82rem;">
+                                            <option value="pending" <?= $cand->getStatus() === 'pending' ? 'selected' : '' ?>>pending</option>
+                                            <option value="accepted" <?= $cand->getStatus() === 'accepted' ? 'selected' : '' ?>>accepted</option>
+                                            <option value="rejected" <?= $cand->getStatus() === 'rejected' ? 'selected' : '' ?>>rejected</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-outline btn-sm">Valider</button>
+                                    </form>
+                                    <form method="POST" action="index.php?action=admin_candidature_delete" class="inline-form" data-confirm="Supprimer cette candidature ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -468,12 +686,12 @@ $flashSuccess = $flashSuccess ?? '';
                 <div class="form-row-2">
                     <div class="form-group">
                         <label>SKU *</label>
-                        <input type="text" name="sku" placeholder="STK-001" pattern="[Ss][Tt][Kk]-[A-Za-z0-9\-]{2,36}" title="Format attendu : STK-XXX (ex. STK-001)" required>
+                        <input type="text" name="sku" placeholder="STK-001" required data-validate-type="sku">
                         <small class="field-error"></small>
                     </div>
                     <div class="form-group">
                         <label>Prix (TND) *</label>
-                        <input type="number" name="price_tnd" step="0.5" min="1" required>
+                        <input type="number" name="price_tnd" step="0.5" min="1" required data-validate-type="positive_number">
                         <small class="field-error"></small>
                     </div>
                 </div>
@@ -491,6 +709,47 @@ $flashSuccess = $flashSuccess ?? '';
             </form>
         </section>
     </div>
+
+    <section class="admin-card mb-20">
+        <div class="admin-card-header"><h2>Catégories Produits (<?= count($categories) ?>)</h2></div>
+        <div tabindex="0" role="region" aria-label="Tableau des catégories" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Catégorie</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Produits</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($categories as $cat): ?>
+                        <tr>
+                            <th scope="row"><?= $e($cat['name'] ?? '') ?></th>
+                            <td data-label="Description"><?= $e($cat['description'] ?? '—') ?></td>
+                            <td data-label="Produits"><span class="badge badge-info"><?= (int) ($cat['product_count'] ?? 0) ?></span></td>
+                            <td data-label="Actions">
+                                <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
+                                    <form method="POST" action="index.php?action=admin_category_update" class="inline-form" style="flex-wrap:wrap;gap:0.35rem;" data-validate="true" novalidate>
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="category_id" value="<?= (int) $cat['id'] ?>">
+                                        <input type="text" name="name" value="<?= $e($cat['name'] ?? '') ?>" style="width:160px;padding:0.3rem 0.45rem;font-size:0.82rem;" required data-validate-minlen="3">
+                                        <input type="text" name="description" value="<?= $e($cat['description'] ?? '') ?>" placeholder="Description" style="width:180px;padding:0.3rem 0.45rem;font-size:0.82rem;">
+                                        <button type="submit" class="btn btn-outline btn-sm">Modifier</button>
+                                    </form>
+                                    <form method="POST" action="index.php?action=admin_category_delete" class="inline-form" data-confirm="Supprimer cette catégorie et ses produits ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="category_id" value="<?= (int) $cat['id'] ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     <section class="admin-card mb-20">
         <div class="admin-card-header"><h2>Catalogue Produits (<?= count($products) ?>)</h2></div>
@@ -514,10 +773,10 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Stock"><?= $prod->getStock() ?></td>
                             <td data-label="Action">
                                 <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
-                                    <form method="POST" action="index.php?action=admin_product_update" class="inline-form" style="flex-wrap:wrap;gap:0.35rem;">
+                                    <form method="POST" action="index.php?action=admin_product_update" class="inline-form" style="flex-wrap:wrap;gap:0.35rem;" data-validate="true" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                                         <input type="hidden" name="product_id" value="<?= $prod->getId() ?>">
-                                        <input type="number" name="price_tnd" value="<?= $e((string) $prod->getPriceTnd()) ?>" step="0.5" min="0.5" title="Prix (TND)" aria-label="Prix (TND)" style="width:82px;padding:0.3rem 0.45rem;font-size:0.82rem;" required>
+                                        <input type="number" name="price_tnd" value="<?= $e((string) $prod->getPriceTnd()) ?>" step="0.5" min="0.5" title="Prix (TND)" aria-label="Prix (TND)" style="width:82px;padding:0.3rem 0.45rem;font-size:0.82rem;" required data-validate-type="positive_number">
                                         <input type="number" name="stock" value="<?= $prod->getStock() ?>" min="0" title="Stock" aria-label="Stock" style="width:68px;padding:0.3rem 0.45rem;font-size:0.82rem;" required>
                                         <button type="submit" class="btn btn-outline btn-sm">Modifier</button>
                                     </form>
@@ -556,17 +815,257 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Total"><strong><?= number_format($ord->getTotalTnd(), 2) ?> TND</strong></td>
                             <td data-label="Statut"><span class="badge"><?= $e($ord->getStatus()) ?></span></td>
                             <td data-label="Action">
-                                <form method="POST" action="index.php?action=admin_order_status" class="inline-form">
-                                    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
-                                    <input type="hidden" name="order_id" value="<?= $ord->getId() ?>">
-                                    <select name="status" style="width:auto;padding:0.3rem 0.5rem;font-size:0.82rem;">
-                                        <option value="paid" <?= $ord->getStatus() === 'paid' ? 'selected' : '' ?>>paid</option>
-                                        <option value="pending" <?= $ord->getStatus() === 'pending' ? 'selected' : '' ?>>pending</option>
-                                        <option value="shipped" <?= $ord->getStatus() === 'shipped' ? 'selected' : '' ?>>shipped</option>
-                                        <option value="cancelled" <?= $ord->getStatus() === 'cancelled' ? 'selected' : '' ?>>cancelled</option>
-                                    </select>
-                                    <button type="submit" class="btn btn-outline btn-sm">OK</button>
-                                </form>
+                                <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
+                                    <form method="POST" action="index.php?action=admin_order_status" class="inline-form">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="order_id" value="<?= $ord->getId() ?>">
+                                        <select name="status" style="width:auto;padding:0.3rem 0.5rem;font-size:0.82rem;">
+                                            <option value="paid" <?= $ord->getStatus() === 'paid' ? 'selected' : '' ?>>paid</option>
+                                            <option value="pending" <?= $ord->getStatus() === 'pending' ? 'selected' : '' ?>>pending</option>
+                                            <option value="shipped" <?= $ord->getStatus() === 'shipped' ? 'selected' : '' ?>>shipped</option>
+                                            <option value="cancelled" <?= $ord->getStatus() === 'cancelled' ? 'selected' : '' ?>>cancelled</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-outline btn-sm">OK</button>
+                                    </form>
+                                    <form method="POST" action="index.php?action=admin_order_delete" class="inline-form" data-confirm="Supprimer cette commande ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="order_id" value="<?= $ord->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+<?php elseif ($activeTab === 'fiches'): ?>
+    <?php
+    $patientsList = $patientsList ?? [];
+    $doctorsList = $doctorsList ?? [];
+    ?>
+    <div class="grid-2 mb-20">
+        <section class="admin-card">
+            <div class="admin-card-header"><h2>Nouvelle fiche patient</h2></div>
+            <form method="POST" action="index.php?action=admin_fiche_create" class="form-stack" data-validate="true" novalidate>
+                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Médecin *</label>
+                        <select name="doctor_id" required>
+                            <option value="">— Choisir un médecin —</option>
+                            <?php foreach ($doctorsList as $doc): ?>
+                                <option value="<?= (int) $doc['id'] ?>"><?= $e(trim(($doc['doctor_title'] ?? '') . ' ' . $doc['full_name'])) ?> (<?= $e($doc['specialty']) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="field-error"></small>
+                    </div>
+                    <div class="form-group">
+                        <label>Patient *</label>
+                        <select name="patient_id" required>
+                            <option value="">— Choisir un patient —</option>
+                            <?php foreach ($patientsList as $pat): ?>
+                                <option value="<?= (int) $pat['id'] ?>"><?= $e($pat['full_name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="field-error"></small>
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Statut CNAM</label>
+                        <input type="text" name="cnam_status" value="Non vérifié">
+                    </div>
+                    <div class="form-group">
+                        <label>Groupe sanguin</label>
+                        <select name="blood_group">
+                            <?php foreach ($bloodGroups as $bg): ?>
+                                <option value="<?= $e($bg) ?>"><?= $bg === '' ? 'Non renseigné' : $e($bg) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Allergies</label>
+                        <input type="text" name="allergies" placeholder="Ex: Pénicilline">
+                    </div>
+                    <div class="form-group">
+                        <label>Antécédents</label>
+                        <input type="text" name="chronic_conditions" placeholder="Ex: Asthme, Diabète">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Notes administratives</label>
+                    <input type="text" name="admin_notes" placeholder="Remarques dossier">
+                </div>
+                <button type="submit" class="btn btn-primary">Créer la fiche</button>
+            </form>
+        </section>
+
+        <section class="admin-card">
+            <div class="admin-card-header"><h2>Nouvelle ordonnance</h2></div>
+            <form method="POST" action="index.php?action=admin_ordonnance_create" class="form-stack" data-validate="true" novalidate>
+                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                <div class="form-group">
+                    <label>Fiche patient *</label>
+                    <select name="fiche_id" required>
+                        <option value="">— Choisir une fiche —</option>
+                        <?php foreach ($fiches as $f): ?>
+                            <option value="<?= $f->getId() ?>">#<?= $f->getId() ?> — <?= $e($f->getPatientName()) ?> (<?= $e($f->getDoctorName()) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="field-error"></small>
+                </div>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label>Date visite *</label>
+                        <input type="date" name="visit_date" value="<?= date('Y-m-d') ?>" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Constantes</label>
+                        <input type="text" name="vitals" placeholder="Ex: TA 12/8, 70 kg">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Diagnostic *</label>
+                    <input type="text" name="diagnosis" required data-validate-minlen="3">
+                    <small class="field-error"></small>
+                </div>
+                <div class="form-group">
+                    <label>Ordonnance *</label>
+                    <textarea name="ordonnance" rows="2" required data-validate-minlen="3"></textarea>
+                    <small class="field-error"></small>
+                </div>
+                <button type="submit" class="btn btn-primary">Ajouter l'ordonnance</button>
+            </form>
+        </section>
+    </div>
+
+    <section class="admin-card mb-20">
+        <div class="admin-card-header"><h2>Dossiers Patients (<?= count($fiches) ?>)</h2></div>
+        <div tabindex="0" role="region" aria-label="Tableau des fiches patients" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Patient &amp; Médecin</th>
+                        <th scope="col">CNAM &amp; Sang</th>
+                        <th scope="col">Allergies / Antécédents</th>
+                        <th scope="col">Ordonnances</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($fiches as $f): ?>
+                        <tr>
+                            <th scope="row"><?= $e($f->getPatientName()) ?><br><small class="muted"><?= $e($f->getDoctorName()) ?></small></th>
+                            <td data-label="CNAM"><?= $e($f->getCnamStatus()) ?><br><small class="muted">Groupe : <?= $e($f->getBloodGroup() ?: '—') ?></small></td>
+                            <td data-label="Allergies"><?= $e($f->getAllergies() ?: 'Aucune') ?><br><small class="muted"><?= $e($f->getChronicConditions() ?: '—') ?></small></td>
+                            <td data-label="Ordonnances"><span class="badge badge-info"><?= $f->getEntryCount() ?></span></td>
+                            <td data-label="Actions">
+                                <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-start;">
+                                    <details>
+                                        <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier</summary>
+                                        <form method="POST" action="index.php?action=admin_fiche_update" class="form-stack mt-16" style="min-width:230px;" data-validate="true" novalidate>
+                                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                            <input type="hidden" name="fiche_id" value="<?= $f->getId() ?>">
+                                            <div class="form-group">
+                                                <label>CNAM</label>
+                                                <input type="text" name="cnam_status" value="<?= $e($f->getCnamStatus()) ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Groupe sanguin</label>
+                                                <select name="blood_group">
+                                                    <?php foreach ($bloodGroups as $bg): ?>
+                                                        <option value="<?= $e($bg) ?>" <?= $f->getBloodGroup() === $bg ? 'selected' : '' ?>><?= $bg === '' ? 'Non renseigné' : $e($bg) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Allergies</label>
+                                                <input type="text" name="allergies" value="<?= $e($f->getAllergies()) ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Antécédents</label>
+                                                <input type="text" name="chronic_conditions" value="<?= $e($f->getChronicConditions()) ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Notes</label>
+                                                <input type="text" name="admin_notes" value="<?= $e($f->getAdminNotes()) ?>">
+                                            </div>
+                                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                        </form>
+                                    </details>
+                                    <form method="POST" action="index.php?action=admin_fiche_delete" class="inline-form" data-confirm="Supprimer cette fiche et ses ordonnances ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="fiche_id" value="<?= $f->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="admin-card">
+        <div class="admin-card-header"><h2>Ordonnances &amp; Consultations (<?= count($ficheEntries) ?>)</h2></div>
+        <div tabindex="0" role="region" aria-label="Tableau des ordonnances" class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Patient &amp; Médecin</th>
+                        <th scope="col">Date &amp; Constantes</th>
+                        <th scope="col">Diagnostic</th>
+                        <th scope="col">Ordonnance</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($ficheEntries as $en): ?>
+                        <tr>
+                            <th scope="row"><?= $e($en->getPatientName()) ?><br><small class="muted"><?= $e($en->getDoctorName()) ?></small></th>
+                            <td data-label="Date"><?= $e($en->getVisitDate()) ?><br><small class="muted"><?= $e($en->getVitals() ?: '—') ?></small></td>
+                            <td data-label="Diagnostic"><?= $e($en->getDiagnosis()) ?></td>
+                            <td data-label="Ordonnance"><?= $e($en->getOrdonnance()) ?></td>
+                            <td data-label="Actions">
+                                <div style="display:flex;flex-direction:column;gap:0.4rem;align-items:flex-start;">
+                                    <details>
+                                        <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier</summary>
+                                        <form method="POST" action="index.php?action=admin_ordonnance_update" class="form-stack mt-16" style="min-width:230px;" data-validate="true" novalidate>
+                                            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                            <input type="hidden" name="entry_id" value="<?= $en->getId() ?>">
+                                            <div class="form-group">
+                                                <label>Date *</label>
+                                                <input type="date" name="visit_date" value="<?= $e($en->getVisitDate()) ?>" required>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Constantes</label>
+                                                <input type="text" name="vitals" value="<?= $e($en->getVitals()) ?>">
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Diagnostic *</label>
+                                                <input type="text" name="diagnosis" value="<?= $e($en->getDiagnosis()) ?>" required data-validate-minlen="3">
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <div class="form-group">
+                                                <label>Ordonnance *</label>
+                                                <textarea name="ordonnance" rows="2" required data-validate-minlen="3"><?= $e($en->getOrdonnance()) ?></textarea>
+                                                <small class="field-error"></small>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                        </form>
+                                    </details>
+                                    <form method="POST" action="index.php?action=admin_ordonnance_delete" class="inline-form" data-confirm="Supprimer cette ordonnance ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="entry_id" value="<?= $en->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

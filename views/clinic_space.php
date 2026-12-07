@@ -82,16 +82,23 @@ $flashSuccess = $flashSuccess ?? '';
                             </td>
                             <td data-label="Statut"><span class="badge <?= $badgeClass ?>"><?= $e($st) ?></span></td>
                             <td data-label="Décision">
-                                <form method="POST" action="index.php?action=clinic_candidature_status" class="inline-form">
-                                    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
-                                    <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
-                                    <select name="status" style="width:auto;padding:0.3rem 0.5rem;font-size:0.82rem;">
-                                        <option value="pending" <?= $st === 'pending' ? 'selected' : '' ?>>En attente</option>
-                                        <option value="accepted" <?= $st === 'accepted' ? 'selected' : '' ?>>Accepter</option>
-                                        <option value="rejected" <?= $st === 'rejected' ? 'selected' : '' ?>>Refuser</option>
-                                    </select>
-                                    <button type="submit" class="btn btn-primary btn-sm">Valider</button>
-                                </form>
+                                <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
+                                    <form method="POST" action="index.php?action=clinic_candidature_status" class="inline-form">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
+                                        <select name="status" style="width:auto;padding:0.3rem 0.5rem;font-size:0.82rem;">
+                                            <option value="pending" <?= $st === 'pending' ? 'selected' : '' ?>>En attente</option>
+                                            <option value="accepted" <?= $st === 'accepted' ? 'selected' : '' ?>>Accepter</option>
+                                            <option value="rejected" <?= $st === 'rejected' ? 'selected' : '' ?>>Refuser</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-primary btn-sm">Valider</button>
+                                    </form>
+                                    <form method="POST" action="index.php?action=clinic_candidature_delete" class="inline-form" data-confirm="Supprimer cette candidature ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -192,12 +199,74 @@ $flashSuccess = $flashSuccess ?? '';
             <div class="form-stack">
                 <?php foreach ($offers as $off): ?>
                     <div class="history-item">
-                        <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+                        <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
                             <strong><?= $e($off->getTitle()) ?></strong>
-                            <span class="badge badge-info"><?= $e($off->getContractType()) ?></span>
+                            <div style="display:flex;gap:0.35rem;">
+                                <span class="badge <?= $off->getStatus() === 'open' ? 'badge-success' : 'badge-danger' ?>"><?= $e($off->getStatus()) ?></span>
+                                <span class="badge badge-info"><?= $e($off->getContractType()) ?></span>
+                            </div>
                         </div>
                         <small class="muted"><?= $e($off->getSpecialty()) ?> &bull; <?= $e($off->getGovernorate()) ?></small>
-                        <p style="margin:0.4rem 0 0;font-size:0.86rem;"><?= $e($off->getDescription()) ?></p>
+                        <p style="margin:0.4rem 0 0.6rem;font-size:0.86rem;"><?= $e($off->getDescription()) ?></p>
+
+                        <div style="display:flex;gap:0.5rem;align-items:flex-start;flex-wrap:wrap;">
+                            <details>
+                                <summary class="btn btn-outline btn-sm" style="cursor:pointer;list-style:none;">Modifier</summary>
+                                <form method="POST" action="index.php?action=clinic_offer_update" class="form-stack mt-16" data-validate="true" novalidate>
+                                    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                    <input type="hidden" name="offer_id" value="<?= $off->getId() ?>">
+                                    <div class="form-group">
+                                        <label>Intitulé *</label>
+                                        <input type="text" name="title" value="<?= $e($off->getTitle()) ?>" required data-validate-minlen="4">
+                                        <small class="field-error"></small>
+                                    </div>
+                                    <div class="form-row-2">
+                                        <div class="form-group">
+                                            <label>Spécialité *</label>
+                                            <input type="text" name="specialty" value="<?= $e($off->getSpecialty()) ?>" required data-validate-minlen="2">
+                                            <small class="field-error"></small>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Statut</label>
+                                            <select name="status">
+                                                <option value="open" <?= $off->getStatus() === 'open' ? 'selected' : '' ?>>open</option>
+                                                <option value="closed" <?= $off->getStatus() === 'closed' ? 'selected' : '' ?>>closed</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-row-2">
+                                        <div class="form-group">
+                                            <label>Gouvernorat</label>
+                                            <select name="governorate">
+                                                <?php foreach ($govs as $gov): ?>
+                                                    <option value="<?= $e($gov) ?>" <?= $off->getGovernorate() === $gov ? 'selected' : '' ?>><?= $e($gov) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Contrat</label>
+                                            <input type="text" name="contract_type" value="<?= $e($off->getContractType()) ?>">
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Rémunération</label>
+                                        <input type="text" name="salary_range" value="<?= $e($off->getSalaryRange()) ?>">
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Description *</label>
+                                        <textarea name="description" rows="2" required data-validate-minlen="10"><?= $e($off->getDescription()) ?></textarea>
+                                        <small class="field-error"></small>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                                </form>
+                            </details>
+
+                            <form method="POST" action="index.php?action=clinic_offer_delete" class="inline-form" data-confirm="Supprimer cette offre et ses candidatures ?">
+                                <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                <input type="hidden" name="offer_id" value="<?= $off->getId() ?>">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                            </form>
+                        </div>
                     </div>
                 <?php endforeach; ?>
             </div>
