@@ -62,15 +62,6 @@ $flashSuccess = $flashSuccess ?? '';
     </div>
 </section>
 
-<!-- Onglets -->
-<div class="admin-tabs">
-    <a href="index.php?action=admin_space&tab=users" class="admin-tab <?= $activeTab === 'users' ? 'active' : '' ?>">Utilisateurs &amp; Rôles</a>
-    <a href="index.php?action=admin_space&tab=rdv" class="admin-tab <?= $activeTab === 'rdv' ? 'active' : '' ?>">Rendez-vous (<?= count($appointments) ?>)</a>
-    <a href="index.php?action=admin_space&tab=clinics" class="admin-tab <?= $activeTab === 'clinics' ? 'active' : '' ?>">Cliniques &amp; Offres (<?= count($candidatures) ?>)</a>
-    <a href="index.php?action=admin_space&tab=store" class="admin-tab <?= $activeTab === 'store' ? 'active' : '' ?>">Produits &amp; Commandes (<?= count($orders) ?>)</a>
-    <a href="index.php?action=admin_space&tab=fiches" class="admin-tab <?= $activeTab === 'fiches' ? 'active' : '' ?>">Dossiers &amp; Ordonnances (<?= count($fiches) ?>)</a>
-</div>
-
 <?php if ($activeTab === 'users'): ?>
     <!-- Formulaire Création Utilisateur -->
     <section class="admin-card mb-20">
