@@ -83,7 +83,7 @@ class AdminController extends BaseController
         $totalAppointments = (int) $this->db->query('SELECT COUNT(*) FROM appointments')->fetchColumn();
         $totalOrders = (int) $this->db->query('SELECT COUNT(*) FROM orders')->fetchColumn();
 
-        $patientsList = $this->db->query("SELECT id, full_name FROM users WHERE role = 'user' ORDER BY full_name ASC")->fetchAll();
+        $patientsList = $this->db->query("SELECT id, full_name, role, doctor_title FROM users WHERE role IN ('user','secretary','doctor') ORDER BY FIELD(role,'user','secretary','doctor'), full_name ASC")->fetchAll();
         $doctorsList = $this->db->query("SELECT id, doctor_title, full_name, specialty FROM users WHERE role = 'doctor' ORDER BY full_name ASC")->fetchAll();
         $applicantsList = $this->db->query("SELECT id, full_name, role, email FROM users WHERE role IN ('user','doctor','secretary') ORDER BY full_name ASC")->fetchAll();
 
@@ -147,11 +147,14 @@ class AdminController extends BaseController
         $doctor = $this->auth->findById($doctorId);
         $errors = [];
 
-        if ($patient === null || $patient->getRole() !== 'user') {
+        if ($patient === null) {
             $errors[] = 'Patient sélectionné invalide.';
         }
         if ($doctor === null || $doctor->getRole() !== 'doctor') {
             $errors[] = 'Médecin sélectionné invalide.';
+        }
+        if ($patientId > 0 && $patientId === $doctorId) {
+            $errors[] = 'Un médecin ne peut pas prendre rendez-vous avec lui-même.';
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d')) {
             $errors[] = 'La date du rendez-vous doit être aujourd\'hui ou future.';

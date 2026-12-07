@@ -292,6 +292,9 @@ class FrontController extends BaseController
         if ($doctor === null || $doctor->getRole() !== 'doctor') {
             $errors[] = 'Médecin sélectionné introuvable.';
         }
+        if ($doctorId > 0 && $patientId === $doctorId) {
+            $errors[] = 'Vous ne pouvez pas prendre rendez-vous avec vous-même.';
+        }
 
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < date('Y-m-d')) {
             $errors[] = 'La date du rendez-vous doit être aujourd\'hui ou une date future.';

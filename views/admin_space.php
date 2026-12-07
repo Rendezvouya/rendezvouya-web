@@ -299,7 +299,15 @@ $flashSuccess = $flashSuccess ?? '';
                 <select name="patient_id" required>
                     <option value="">— Choisir un patient —</option>
                     <?php foreach ($patientsList as $pat): ?>
-                        <option value="<?= (int) $pat['id'] ?>"><?= $e($pat['full_name']) ?></option>
+                        <?php
+                        $patLabel = (string) $pat['full_name'];
+                        if (($pat['role'] ?? '') === 'doctor') {
+                            $patLabel = trim(((string) ($pat['doctor_title'] ?: 'Dr.')) . ' ' . $patLabel) . ' (Médecin)';
+                        } elseif (($pat['role'] ?? '') === 'secretary') {
+                            $patLabel .= ' (Secrétaire)';
+                        }
+                        ?>
+                        <option value="<?= (int) $pat['id'] ?>"><?= $e($patLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <small class="field-error"></small>
