@@ -719,6 +719,7 @@ tbody tr:last-child th {
     border-left-color: var(--text-muted);
 }
 
+[hidden],
 .is-hidden {
     display: none !important;
 }
