@@ -71,8 +71,38 @@ document.addEventListener('DOMContentLoaded', () => {
         const form = picker.closest('form');
         const dateInput = form ? form.querySelector('input[name="appointment_date"]') : null;
         if (dateInput) {
-            dateInput.addEventListener('change', () => loadSlots(picker));
+            dateInput.addEventListener('change', () => {
+                picker.dataset.loaded = '1';
+                loadSlots(picker);
+            });
         }
-        loadSlots(picker);
+        if (form && !form.hasAttribute('hidden')) {
+            picker.dataset.loaded = '1';
+            loadSlots(picker);
+        }
+    });
+
+    document.querySelectorAll('.js-toggle-booking').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset.target;
+            const panel = targetId ? document.getElementById(targetId) : null;
+            if (!panel) return;
+
+            const isHidden = panel.hasAttribute('hidden');
+            if (isHidden) {
+                panel.removeAttribute('hidden');
+                btn.setAttribute('aria-expanded', 'true');
+                btn.innerHTML = '<i class="fa-solid fa-chevron-up" aria-hidden="true"></i> Masquer';
+                const picker = panel.querySelector('.js-slot-picker[data-doctor-id]');
+                if (picker && !picker.dataset.loaded) {
+                    picker.dataset.loaded = '1';
+                    loadSlots(picker);
+                }
+            } else {
+                panel.setAttribute('hidden', '');
+                btn.setAttribute('aria-expanded', 'false');
+                btn.innerHTML = '<i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Prendre rendez-vous';
+            }
+        });
     });
 });

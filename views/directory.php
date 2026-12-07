@@ -231,14 +231,23 @@ $pageUrl = static function (int $p) use ($filterSpec, $filterGov, $filterQuery):
                     </div>
                 </header>
 
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                     <span class="badge badge-success"><?= $e($doc->getCnamMode()) ?></span>
-                    <a href="index.php?action=doctor_profile&id=<?= $docId ?>" class="btn btn-outline btn-sm">
-                        <i class="fa-solid fa-id-card" aria-hidden="true"></i> Voir le profil &amp; diplômes
-                    </a>
+                    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                        <a href="index.php?action=doctor_profile&id=<?= $docId ?>" class="btn btn-outline btn-sm">
+                            <i class="fa-solid fa-id-card" aria-hidden="true"></i> Profil &amp; diplômes
+                        </a>
+                        <button type="button"
+                                class="btn btn-primary btn-sm js-toggle-booking"
+                                aria-expanded="false"
+                                aria-controls="booking-panel-<?= $docId ?>"
+                                data-target="booking-panel-<?= $docId ?>">
+                            <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Prendre rendez-vous
+                        </button>
+                    </div>
                 </div>
 
-                <form method="POST" action="index.php?action=book_rdv" class="booking-panel form-stack" data-validate="true" novalidate>
+                <form id="booking-panel-<?= $docId ?>" method="POST" action="index.php?action=book_rdv" class="booking-panel form-stack" data-validate="true" novalidate hidden>
                     <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                     <input type="hidden" name="doctor_id" value="<?= $docId ?>">
 
