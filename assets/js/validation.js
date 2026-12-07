@@ -187,6 +187,44 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // Affichage dynamique des champs Médecin dans l'Admin (Création & Édition)
+    const bindDoctorRoleFields = (roleSelect, fieldSelector) => {
+        if (!roleSelect) return () => {};
+        const groups = document.querySelectorAll(fieldSelector);
+        const update = () => {
+            const isDoctor = roleSelect.value === 'doctor';
+            groups.forEach((group) => {
+                group.classList.toggle('is-hidden', !isDoctor);
+                group.querySelectorAll('input, select, textarea').forEach((el) => {
+                    el.disabled = !isDoctor;
+                });
+            });
+        };
+        roleSelect.addEventListener('change', update);
+        update();
+        return update;
+    };
+
+    const createRoleSelect = document.getElementById('create_role');
+    const createFullNameInput = document.getElementById('create_full_name');
+    const syncCreateFields = bindDoctorRoleFields(createRoleSelect, '.js-create-doctor-field');
+    if (createRoleSelect && createFullNameInput) {
+        const updateCreatePlaceholder = () => {
+            const placeholders = {
+                doctor: 'ex: Dr. Sami Gharbi',
+                secretary: 'ex: Sarra Ben Youssef',
+                clinic: 'ex: Clinique El Manar',
+                admin: 'ex: Admin Rendezvouya',
+            };
+            createFullNameInput.placeholder = placeholders[createRoleSelect.value] || 'ex: Amine Ben Ali';
+        };
+        createRoleSelect.addEventListener('change', updateCreatePlaceholder);
+        updateCreatePlaceholder();
+    }
+
+    const editRoleSelect = document.getElementById('edit_role');
+    const syncEditFields = bindDoctorRoleFields(editRoleSelect, '.js-edit-doctor-field');
+
     // Panneau d'édition utilisateur (Back Office)
     const editPanel = document.getElementById('edit-user-panel');
     const closeEditBtn = document.getElementById('close-edit-panel');
@@ -207,6 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 setVal('edit_governorate', btn.dataset.governorate);
                 setVal('edit_specialty', btn.dataset.specialty);
                 setVal('edit_fee', btn.dataset.fee);
+                syncEditFields();
 
                 const badge = document.getElementById('edit-user-badge');
                 if (badge) badge.textContent = '#' + (btn.dataset.id || '') + ' ' + (btn.dataset.username || '');

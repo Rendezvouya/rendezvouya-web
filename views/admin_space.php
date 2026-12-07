@@ -82,12 +82,12 @@ $flashSuccess = $flashSuccess ?? '';
 
             <div class="form-group">
                 <label>Nom d'utilisateur *</label>
-                <input type="text" name="username" placeholder="ex: dr_sami" required data-validate-type="username">
+                <input type="text" name="username" placeholder="ex: amine_benali" required data-validate-type="username">
                 <small class="field-error"></small>
             </div>
             <div class="form-group">
                 <label>Nom complet *</label>
-                <input type="text" name="full_name" placeholder="Dr. Sami Gharbi" required data-validate-minlen="3">
+                <input type="text" id="create_full_name" name="full_name" placeholder="ex: Amine Ben Ali" required data-validate-minlen="3">
                 <small class="field-error"></small>
             </div>
             <div class="form-group">
@@ -102,7 +102,7 @@ $flashSuccess = $flashSuccess ?? '';
             </div>
             <div class="form-group">
                 <label>Rôle *</label>
-                <select name="role">
+                <select id="create_role" name="role">
                     <option value="user">Patient (user)</option>
                     <option value="doctor">Médecin (doctor)</option>
                     <option value="secretary">Secrétaire (secretary)</option>
@@ -110,16 +110,16 @@ $flashSuccess = $flashSuccess ?? '';
                     <option value="admin">Admin (admin)</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>Titre (si Médecin)</label>
-                <select name="doctor_title">
+            <div class="form-group js-create-doctor-field is-hidden">
+                <label>Titre (Médecin)</label>
+                <select name="doctor_title" disabled>
                     <option value="Dr.">Dr. (Docteur)</option>
                     <option value="Pr.">Pr. (Professeur)</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>Spécialité (si Médecin)</label>
-                <input type="text" name="specialty" placeholder="Cardiologie, Pédiatrie...">
+            <div class="form-group js-create-doctor-field is-hidden">
+                <label>Spécialité (Médecin)</label>
+                <input type="text" name="specialty" placeholder="Cardiologie, Pédiatrie..." disabled>
             </div>
             <div class="form-group">
                 <label>Gouvernorat</label>
@@ -129,9 +129,9 @@ $flashSuccess = $flashSuccess ?? '';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group">
+            <div class="form-group js-create-doctor-field is-hidden">
                 <label>Tarif (TND)</label>
-                <input type="number" name="consultation_fee" step="0.5" min="0" value="70">
+                <input type="number" name="consultation_fee" step="0.5" min="0" value="50" disabled>
             </div>
             <div class="form-group">
                 <button type="submit" class="btn btn-primary">Créer l'utilisateur</button>
@@ -174,8 +174,8 @@ $flashSuccess = $flashSuccess ?? '';
                     <option value="admin">Admin (admin)</option>
                 </select>
             </div>
-            <div class="form-group">
-                <label>Titre (si Médecin)</label>
+            <div class="form-group js-edit-doctor-field is-hidden">
+                <label>Titre (Médecin)</label>
                 <select id="edit_doctor_title" name="doctor_title">
                     <option value="Dr.">Dr. (Docteur)</option>
                     <option value="Pr.">Pr. (Professeur)</option>
@@ -193,11 +193,11 @@ $flashSuccess = $flashSuccess ?? '';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group">
+            <div class="form-group js-edit-doctor-field is-hidden">
                 <label>Spécialité</label>
                 <input type="text" id="edit_specialty" name="specialty">
             </div>
-            <div class="form-group">
+            <div class="form-group js-edit-doctor-field is-hidden">
                 <label>Tarif (TND)</label>
                 <input type="number" id="edit_fee" name="consultation_fee" step="0.5" min="0">
             </div>
