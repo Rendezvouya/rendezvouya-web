@@ -1,4 +1,4 @@
-# Grille de Validation Suivi 2 — Module 1 (`el3ch`)
+# Grille de Validation Validation 2 — Module 1 (`el3ch`)
 
 **Étudiant :** `el3ch`  
 **Module :** Gestion Utilisateurs, Profils & Rendez-vous (`users` ↔ `appointments`)  

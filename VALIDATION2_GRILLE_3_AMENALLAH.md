@@ -1,4 +1,4 @@
-# Grille de Validation Suivi 2 — Module 3 (`Amenallah / amenallahouaja-sudo`)
+# Grille de Validation Validation 2 — Module 3 (`Amenallah / amenallahouaja-sudo`)
 
 **Étudiant :** `amenallahouaja-sudo` (Amenallah)  
 **Module :** Parapharmacie, Catégories, Produits & Commandes (`product_categories` ↔ `products` + `orders`)  

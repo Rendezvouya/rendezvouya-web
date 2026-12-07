@@ -1,4 +1,4 @@
-# Grille de Validation Suivi 2 — Module 2 (`Firas / MohammedFirasOuaja`)
+# Grille de Validation Validation 2 — Module 2 (`Firas / MohammedFirasOuaja`)
 
 **Étudiant :** `MohammedFirasOuaja` (Firas)  
 **Module :** Cliniques, Offres d'Emploi & Candidatures (`clinic_offers` ↔ `candidatures`)  
