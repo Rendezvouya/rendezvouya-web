@@ -146,23 +146,104 @@ class FrontController extends BaseController
         return 20;
     }
 
+    private static function timeToMinutes(string $hhmm): int
+    {
+        if (!preg_match('/^(\d{2}):(\d{2})/', trim($hhmm), $m)) {
+            return -1;
+        }
+        return ((int) $m[1]) * 60 + ((int) $m[2]);
+    }
+
+    /**
+     * Vérifie tout chevauchement d'intervalle horaire [début, début + durée)
+     * pour le médecin ET pour le patient (même chez un autre médecin).
+     */
+    public static function findAppointmentConflict(
+        PDO $db,
+        int $patientId,
+        int $doctorId,
+        string $date,
+        string $time,
+        int $durationMinutes,
+        int $excludeAppointmentId = 0
+    ): ?string {
+        $newStart = self::timeToMinutes($time);
+        if ($newStart < 0) {
+            return 'Format d\'heure invalide.';
+        }
+        $newEnd = $newStart + max(1, $durationMinutes);
+
+        $stmt = $db->prepare(
+            "SELECT a.patient_id, a.doctor_id, a.appointment_time,
+                    d.specialty AS doctor_specialty, d.full_name AS doctor_name, d.doctor_title
+             FROM appointments a
+             JOIN users d ON a.doctor_id = d.id
+             WHERE a.appointment_date = :dt
+               AND a.status != 'cancelled'
+               AND a.id != :excl_id
+               AND (a.doctor_id = :doc_id OR a.patient_id = :pat_id)"
+        );
+        $stmt->execute([
+            ':dt'      => $date,
+            ':excl_id' => $excludeAppointmentId,
+            ':doc_id'  => $doctorId,
+            ':pat_id'  => $patientId,
+        ]);
+
+        foreach ($stmt->fetchAll() as $row) {
+            $exStart = self::timeToMinutes((string) ($row['appointment_time'] ?? ''));
+            if ($exStart < 0) {
+                continue;
+            }
+            $exDur = self::getSpecialtyDurationMinutes((string) ($row['doctor_specialty'] ?? ''));
+            $exEnd = $exStart + $exDur;
+
+            if ($newStart < $exEnd && $exStart < $newEnd) {
+                $exEndH = str_pad((string) intdiv($exEnd, 60), 2, '0', STR_PAD_LEFT);
+                $exEndM = str_pad((string) ($exEnd % 60), 2, '0', STR_PAD_LEFT);
+                $exStartStr = substr((string) $row['appointment_time'], 0, 5);
+                if ((int) $row['doctor_id'] === $doctorId) {
+                    return "Ce créneau chevauche un rendez-vous déjà réservé chez ce médecin ({$exStartStr}–{$exEndH}:{$exEndM}).";
+                }
+                $docLabel = trim(((string) ($row['doctor_title'] ?: 'Dr.')) . ' ' . (string) ($row['doctor_name'] ?? ''));
+                return "Vous avez déjà un rendez-vous qui chevauche cet horaire ({$exStartStr}–{$exEndH}:{$exEndM} avec {$docLabel}).";
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Génère les créneaux horaires exacts (matin 08:30–12:30, après-midi 14:00–17:30)
-     * espacés de la durée de la spécialité, avec état libre / occupé pour une date donnée.
+     * espacés de la durée de la spécialité, avec état libre / occupé pour une date donnée
+     * (tient compte des RDV du médecin et des RDV existants du patient chez d'autres médecins).
      */
-    public function getDoctorScheduleSlots(int $doctorId, string $specialty, string $date): array
+    public function getDoctorScheduleSlots(int $doctorId, string $specialty, string $date, int $patientId = 0): array
     {
         $duration = self::getSpecialtyDurationMinutes($specialty);
-        $booked = [];
+        $busyIntervals = [];
 
         if ($doctorId > 0 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-            $stmt = $this->db->prepare(
-                "SELECT appointment_time FROM appointments
-                 WHERE doctor_id = :did AND appointment_date = :d AND status <> 'cancelled'"
-            );
-            $stmt->execute([':did' => $doctorId, ':d' => $date]);
+            $sql = "SELECT a.appointment_time, d.specialty AS doctor_specialty
+                    FROM appointments a
+                    JOIN users d ON a.doctor_id = d.id
+                    WHERE a.appointment_date = :d AND a.status <> 'cancelled'
+                      AND (a.doctor_id = :did";
+            $params = [':d' => $date, ':did' => $doctorId];
+            if ($patientId > 0) {
+                $sql .= ' OR a.patient_id = :pid';
+                $params[':pid'] = $patientId;
+            }
+            $sql .= ')';
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
             foreach ($stmt->fetchAll() as $row) {
-                $booked[(string) $row['appointment_time']] = true;
+                $exStart = self::timeToMinutes((string) ($row['appointment_time'] ?? ''));
+                if ($exStart >= 0) {
+                    $exDur = self::getSpecialtyDurationMinutes((string) ($row['doctor_specialty'] ?? ''));
+                    $busyIntervals[] = [$exStart, $exStart + $exDur];
+                }
             }
         }
 
@@ -174,12 +255,19 @@ class FrontController extends BaseController
 
         foreach ($windows as [$startMin, $endMin]) {
             for ($m = $startMin; $m + $duration <= $endMin; $m += $duration) {
+                $slotEnd = $m + $duration;
+                $isAvailable = true;
+                foreach ($busyIntervals as [$bStart, $bEnd]) {
+                    if ($m < $bEnd && $bStart < $slotEnd) {
+                        $isAvailable = false;
+                        break;
+                    }
+                }
                 $h = str_pad((string) intdiv($m, 60), 2, '0', STR_PAD_LEFT);
                 $min = str_pad((string) ($m % 60), 2, '0', STR_PAD_LEFT);
-                $timeStr = "{$h}:{$min}";
                 $slots[] = [
-                    'time'      => $timeStr,
-                    'available' => !isset($booked[$timeStr]),
+                    'time'      => "{$h}:{$min}",
+                    'available' => $isAvailable,
                 ];
             }
         }
@@ -221,15 +309,12 @@ class FrontController extends BaseController
             $errors[] = 'Veuillez préciser le motif de la consultation (3 à 150 caractères).';
         }
 
-        // Vérifie l'absence de double réservation pour ce médecin sur ce créneau actif
-        if (empty($errors)) {
-            $check = $this->db->prepare(
-                "SELECT COUNT(*) FROM appointments
-                 WHERE doctor_id = :doc_id AND appointment_date = :dt AND appointment_time = :tm AND status != 'cancelled'"
-            );
-            $check->execute([':doc_id' => $doctorId, ':dt' => $date, ':tm' => $time]);
-            if ((int) $check->fetchColumn() > 0) {
-                $errors[] = 'Ce créneau est déjà réservé chez ce médecin. Choisissez un autre horaire.';
+        // Vérifie l'absence de chevauchement horaire pour le médecin et pour le patient (tous médecins confondus)
+        if (empty($errors) && $doctor !== null) {
+            $duration = self::getSpecialtyDurationMinutes($doctor->getSpecialty());
+            $conflict = self::findAppointmentConflict($this->db, $patientId, $doctorId, $date, $time, $duration);
+            if ($conflict !== null) {
+                $errors[] = $conflict;
             }
         }
 
@@ -292,14 +377,10 @@ class FrontController extends BaseController
             return ['success' => false, 'errors' => ['Créneau horaire invalide pour la durée de consultation (' . $schedule['duration'] . ' min) de cette spécialité.']];
         }
 
-        // Règle métier : anti-double réservation sur le nouveau créneau
-        $check = $this->db->prepare(
-            "SELECT COUNT(*) FROM appointments
-             WHERE doctor_id = :doc_id AND appointment_date = :dt AND appointment_time = :tm AND status != 'cancelled' AND id != :id"
-        );
-        $check->execute([':doc_id' => $doctorId, ':dt' => $date, ':tm' => $time, ':id' => $appointmentId]);
-        if ((int) $check->fetchColumn() > 0) {
-            return ['success' => false, 'errors' => ['Ce créneau est déjà occupé chez ce médecin.']];
+        // Règle métier : anti-double réservation & anti-chevauchement (médecin + patient tous médecins)
+        $conflict = self::findAppointmentConflict($this->db, $userId, $doctorId, $date, $time, (int) $schedule['duration'], $appointmentId);
+        if ($conflict !== null) {
+            return ['success' => false, 'errors' => [$conflict]];
         }
 
         $stmt = $this->db->prepare(

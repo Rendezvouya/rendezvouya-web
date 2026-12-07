@@ -166,14 +166,11 @@ class AdminController extends BaseController
             $status = 'confirmed';
         }
 
-        if (empty($errors)) {
-            $check = $this->db->prepare(
-                "SELECT COUNT(*) FROM appointments
-                 WHERE doctor_id = :doc_id AND appointment_date = :dt AND appointment_time = :tm AND status != 'cancelled'"
-            );
-            $check->execute([':doc_id' => $doctorId, ':dt' => $date, ':tm' => $time]);
-            if ((int) $check->fetchColumn() > 0) {
-                $errors[] = 'Ce créneau est déjà occupé chez ce médecin.';
+        if (empty($errors) && $doctor !== null) {
+            $duration = FrontController::getSpecialtyDurationMinutes($doctor->getSpecialty());
+            $conflict = FrontController::findAppointmentConflict($this->db, $patientId, $doctorId, $date, $time, $duration);
+            if ($conflict !== null) {
+                $errors[] = $conflict;
             }
         }
 
