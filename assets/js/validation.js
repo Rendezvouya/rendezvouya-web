@@ -187,6 +187,72 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // Back Office RDV : type de patient (normal / médecin), recherche par nom et exclusion du médecin choisi comme patient
+    const rdvPatType = document.getElementById('rdv_patient_type');
+    const rdvPatSearch = document.getElementById('rdv_patient_search');
+    const rdvPatSelect = document.getElementById('rdv_patient_select');
+    const rdvDocSearch = document.getElementById('rdv_doctor_search');
+    const rdvDocSelect = document.getElementById('rdv_doctor_select');
+    if (rdvPatType && rdvPatSelect && rdvDocSelect) {
+        const allPatients = Array.from(rdvPatSelect.options)
+            .filter((o) => o.value !== '')
+            .map((o) => ({ value: o.value, text: o.textContent || '', ptype: o.dataset.ptype || 'person' }));
+        const allDoctors = Array.from(rdvDocSelect.options)
+            .filter((o) => o.value !== '')
+            .map((o) => ({ value: o.value, text: o.textContent || '' }));
+
+        const rebuildSelect = (selectEl, placeholder, items, currentVal) => {
+            selectEl.innerHTML = '';
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = placeholder;
+            selectEl.appendChild(emptyOpt);
+
+            let kept = false;
+            items.forEach((item) => {
+                const opt = document.createElement('option');
+                opt.value = item.value;
+                opt.textContent = item.text;
+                if (item.value === currentVal) {
+                    opt.selected = true;
+                    kept = true;
+                }
+                selectEl.appendChild(opt);
+            });
+            if (!kept) selectEl.value = '';
+        };
+
+        const refreshDoctors = () => {
+            const q = (rdvDocSearch ? rdvDocSearch.value : '').trim().toLowerCase();
+            const excludedDoctorId = rdvPatType.value === 'doctor' ? rdvPatSelect.value : '';
+            const filtered = allDoctors.filter((d) => {
+                if (excludedDoctorId && d.value === excludedDoctorId) return false;
+                return !q || d.text.toLowerCase().includes(q);
+            });
+            rebuildSelect(rdvDocSelect, '— Choisir un médecin —', filtered, rdvDocSelect.value);
+        };
+
+        const refreshPatients = () => {
+            const ptype = rdvPatType.value;
+            const q = (rdvPatSearch ? rdvPatSearch.value : '').trim().toLowerCase();
+            const filtered = allPatients.filter((p) => p.ptype === ptype && (!q || p.text.toLowerCase().includes(q)));
+            const label = ptype === 'doctor' ? '— Choisir un médecin (patient) —' : '— Choisir un patient —';
+            rebuildSelect(rdvPatSelect, label, filtered, rdvPatSelect.value);
+            refreshDoctors();
+        };
+
+        rdvPatType.addEventListener('change', () => {
+            if (rdvPatSearch) rdvPatSearch.value = '';
+            rdvPatSelect.value = '';
+            refreshPatients();
+        });
+        if (rdvPatSearch) rdvPatSearch.addEventListener('input', refreshPatients);
+        rdvPatSelect.addEventListener('change', refreshDoctors);
+        if (rdvDocSearch) rdvDocSearch.addEventListener('input', refreshDoctors);
+
+        refreshPatients();
+    }
+
     // Affichage dynamique des champs Médecin dans l'Admin (Création & Édition)
     const bindDoctorRoleFields = (roleSelect, fieldSelector) => {
         if (!roleSelect) return () => {};

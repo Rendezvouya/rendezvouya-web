@@ -295,26 +295,36 @@ $flashSuccess = $flashSuccess ?? '';
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
 
             <div class="form-group">
-                <label>Patient *</label>
-                <select name="patient_id" required>
+                <label>Type de patient *</label>
+                <select id="rdv_patient_type">
+                    <option value="person">Patient normal</option>
+                    <option value="doctor">Médecin (en tant que patient)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="rdv_patient_select">Patient *</label>
+                <input type="search" id="rdv_patient_search" placeholder="Rechercher par nom..." autocomplete="off" style="margin-bottom:0.35rem;">
+                <select id="rdv_patient_select" name="patient_id" required>
                     <option value="">— Choisir un patient —</option>
                     <?php foreach ($patientsList as $pat): ?>
                         <?php
+                        $isDocPat = ($pat['role'] ?? '') === 'doctor';
                         $patLabel = (string) $pat['full_name'];
-                        if (($pat['role'] ?? '') === 'doctor') {
-                            $patLabel = trim(((string) ($pat['doctor_title'] ?: 'Dr.')) . ' ' . $patLabel) . ' (Médecin)';
+                        if ($isDocPat) {
+                            $patLabel = trim(((string) ($pat['doctor_title'] ?: 'Dr.')) . ' ' . $patLabel);
                         } elseif (($pat['role'] ?? '') === 'secretary') {
                             $patLabel .= ' (Secrétaire)';
                         }
                         ?>
-                        <option value="<?= (int) $pat['id'] ?>"><?= $e($patLabel) ?></option>
+                        <option value="<?= (int) $pat['id'] ?>" data-ptype="<?= $isDocPat ? 'doctor' : 'person' ?>"><?= $e($patLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <small class="field-error"></small>
             </div>
             <div class="form-group">
-                <label>Médecin *</label>
-                <select name="doctor_id" required>
+                <label for="rdv_doctor_select">Médecin *</label>
+                <input type="search" id="rdv_doctor_search" placeholder="Rechercher un médecin / spécialité..." autocomplete="off" style="margin-bottom:0.35rem;">
+                <select id="rdv_doctor_select" name="doctor_id" required>
                     <option value="">— Choisir un médecin —</option>
                     <?php foreach ($doctorsList as $doc): ?>
                         <option value="<?= (int) $doc['id'] ?>"><?= $e(trim(($doc['doctor_title'] ?? '') . ' ' . $doc['full_name'])) ?> (<?= $e($doc['specialty']) ?>)</option>
