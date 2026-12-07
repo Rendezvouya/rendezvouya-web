@@ -333,17 +333,14 @@ $flashSuccess = $flashSuccess ?? '';
                 <small class="field-error"></small>
             </div>
             <div class="form-group">
-                <label>Date *</label>
-                <input type="date" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required data-validate-type="future_date">
+                <label for="rdv_date_input">Date *</label>
+                <input type="date" id="rdv_date_input" name="appointment_date" min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>" required data-validate-type="future_date">
                 <small class="field-error"></small>
             </div>
             <div class="form-group">
-                <label>Heure (24h) *</label>
-                <select name="appointment_time" required>
-                    <?php for ($m = 8 * 60; $m <= 18 * 60 + 30; $m += 15): ?>
-                        <?php $t24 = sprintf('%02d:%02d', intdiv($m, 60), $m % 60); ?>
-                        <option value="<?= $t24 ?>" <?= $t24 === '09:00' ? 'selected' : '' ?>><?= $t24 ?></option>
-                    <?php endfor; ?>
+                <label for="rdv_time_select">Heure (24h) * <span id="rdv_slot_duration" class="badge badge-info is-hidden"></span></label>
+                <select id="rdv_time_select" name="appointment_time" required>
+                    <option value="">— Choisir d'abord un médecin —</option>
                 </select>
                 <small class="field-error"></small>
             </div>

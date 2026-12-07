@@ -283,7 +283,10 @@ switch ($action) {
             echo json_encode(['error' => 'Médecin introuvable', 'slots' => []]);
             exit;
         }
-        echo json_encode($front->getDoctorScheduleSlots($docId, $doc->getSpecialty(), $date, (int) ($_SESSION['user_id'] ?? 0)));
+        $slotPatientId = (($_SESSION['role'] ?? '') === 'admin' && isset($_GET['patient_id']))
+            ? (int) $_GET['patient_id']
+            : (int) ($_SESSION['user_id'] ?? 0);
+        echo json_encode($front->getDoctorScheduleSlots($docId, $doc->getSpecialty(), $date, $slotPatientId));
         exit;
 
     case 'doctor_profile':

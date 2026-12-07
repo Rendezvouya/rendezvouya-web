@@ -169,6 +169,14 @@ class AdminController extends BaseController
             $status = 'confirmed';
         }
 
+        if ($doctor !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $front = new FrontController($this->db, $this->auth);
+            $schedule = $front->getDoctorScheduleSlots($doctorId, $doctor->getSpecialty(), $date, $patientId);
+            $allowedSlots = array_column($schedule['slots'], 'time');
+            if (!in_array($time, $allowedSlots, true)) {
+                $errors[] = 'Créneau horaire invalide pour la durée de consultation (' . $schedule['duration'] . ' min) de ce médecin.';
+            }
+        }
         if (empty($errors) && $doctor !== null) {
             $duration = FrontController::getSpecialtyDurationMinutes($doctor->getSpecialty());
             $conflict = FrontController::findAppointmentConflict($this->db, $patientId, $doctorId, $date, $time, $duration);

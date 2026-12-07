@@ -222,6 +222,62 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!kept) selectEl.value = '';
         };
 
+        const rdvDateInput = document.getElementById('rdv_date_input');
+        const rdvTimeSelect = document.getElementById('rdv_time_select');
+        const rdvSlotDuration = document.getElementById('rdv_slot_duration');
+
+        const refreshDoctorSlots = async () => {
+            if (!rdvTimeSelect) return;
+            const docId = rdvDocSelect.value;
+            const dateVal = rdvDateInput ? rdvDateInput.value : '';
+            const patId = rdvPatSelect.value || '0';
+
+            if (!docId || !dateVal) {
+                rdvTimeSelect.innerHTML = '<option value="">— Choisir d\'abord un médecin —</option>';
+                if (rdvSlotDuration) rdvSlotDuration.classList.add('is-hidden');
+                return;
+            }
+
+            rdvTimeSelect.innerHTML = '<option value="">Chargement des créneaux...</option>';
+            try {
+                const resp = await fetch(
+                    `index.php?action=doctor_slots&doctor_id=${encodeURIComponent(docId)}&date=${encodeURIComponent(dateVal)}&patient_id=${encodeURIComponent(patId)}`,
+                    { credentials: 'same-origin' }
+                );
+                const data = await resp.json();
+                if (rdvSlotDuration && data.duration) {
+                    rdvSlotDuration.textContent = `Séance : ${data.duration} min`;
+                    rdvSlotDuration.classList.remove('is-hidden');
+                }
+
+                const slots = Array.isArray(data.slots) ? data.slots : [];
+                rdvTimeSelect.innerHTML = '';
+                let firstAvail = '';
+
+                slots.forEach((slot) => {
+                    const opt = document.createElement('option');
+                    opt.value = slot.time;
+                    opt.textContent = slot.available ? slot.time : `${slot.time} (Occupé)`;
+                    opt.disabled = !slot.available;
+                    if (slot.available && !firstAvail) {
+                        firstAvail = slot.time;
+                        opt.selected = true;
+                    }
+                    rdvTimeSelect.appendChild(opt);
+                });
+
+                if (!firstAvail) {
+                    const emptyOpt = document.createElement('option');
+                    emptyOpt.value = '';
+                    emptyOpt.textContent = 'Aucun créneau libre à cette date';
+                    emptyOpt.selected = true;
+                    rdvTimeSelect.prepend(emptyOpt);
+                }
+            } catch (err) {
+                rdvTimeSelect.innerHTML = '<option value="">Impossible de charger les créneaux</option>';
+            }
+        };
+
         const refreshDoctors = () => {
             const q = (rdvDocSearch ? rdvDocSearch.value : '').trim().toLowerCase();
             const excludedDoctorId = rdvPatType.value === 'doctor' ? rdvPatSelect.value : '';
@@ -230,6 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return !q || d.text.toLowerCase().includes(q);
             });
             rebuildSelect(rdvDocSelect, '— Choisir un médecin —', filtered, rdvDocSelect.value);
+            refreshDoctorSlots();
         };
 
         const refreshPatients = () => {
@@ -249,6 +306,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (rdvPatSearch) rdvPatSearch.addEventListener('input', refreshPatients);
         rdvPatSelect.addEventListener('change', refreshDoctors);
         if (rdvDocSearch) rdvDocSearch.addEventListener('input', refreshDoctors);
+        rdvDocSelect.addEventListener('change', refreshDoctorSlots);
+        if (rdvDateInput) rdvDateInput.addEventListener('change', refreshDoctorSlots);
 
         refreshPatients();
     }
