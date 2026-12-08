@@ -265,8 +265,8 @@ $flashSuccess = $flashSuccess ?? '';
                                     <strong><?= $e($cert['title']) ?></strong>
                                     <?= $cert['institution'] ? ' — ' . $e($cert['institution']) : '' ?>
                                     <?= $cert['year_obtained'] ? ' (' . (int) $cert['year_obtained'] . ')' : '' ?>
-                                    <?php if (!empty($cert['file_path'])): ?>
-                                        — <a href="<?= $e($cert['file_path']) ?>" target="_blank">Voir justificatif</a>
+                                    <?php if (!empty($cert['image_path'])): ?>
+                                        — <a href="<?= $e($cert['image_path']) ?>" target="_blank">Voir justificatif</a>
                                     <?php endif; ?>
                                 </li>
                             <?php endforeach; ?>

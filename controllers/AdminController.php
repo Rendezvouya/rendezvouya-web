@@ -146,7 +146,7 @@ class AdminController extends BaseController
         $doctorFicheCount = 0;
         if ($user->getRole() === 'doctor') {
             $certStmt = $this->db->prepare(
-                'SELECT id, title, institution, year_obtained, file_path
+                'SELECT id, title, institution, year_obtained, image_path
                  FROM doctor_certificates WHERE doctor_id = :id ORDER BY year_obtained DESC, id DESC'
             );
             $certStmt->execute([':id' => $userId]);
@@ -183,7 +183,7 @@ class AdminController extends BaseController
         $patientAppointments = $rdvStmt->fetchAll();
 
         $candStmt = $this->db->prepare(
-            'SELECT c.id, c.phone, c.experience_years, c.motivation, c.status, c.created_at,
+            'SELECT c.id, c.applicant_phone, c.experience_years, c.motivation, c.status, c.created_at,
                     o.title AS offer_title, o.clinic_name, o.location
              FROM candidatures c
              JOIN clinic_offers o ON c.offer_id = o.id
