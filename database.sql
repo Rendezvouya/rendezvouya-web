@@ -281,7 +281,7 @@ INSERT INTO `user_history` (`user_id`, `action_type`, `description`) VALUES
 
 -- Secrétaire de démonstration assignée à Pr. Amira Khelifi (ID 4) — mot de passe : "password"
 INSERT INTO `users` (`id`, `username`, `email`, `password`, `role`, `employer_doctor_id`, `doctor_title`, `full_name`, `phone`, `governorate`, `address`, `specialty`, `cnam_mode`, `consultation_fee`) VALUES
-(500, 'sec_amira', 'secretaire@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'secretary', 4, '', 'Mariem Ben Othman', '71234568', 'Tunis', 'Cabinet Pr. Amira Khelifi, Centre Urbain Nord', '', '', 0.00);
+(191, 'sec_amira', 'secretaire@rendezvouya.tn', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'secretary', 4, '', 'Mariem Ben Othman', '71234568', 'Tunis', 'Cabinet Pr. Amira Khelifi, Centre Urbain Nord', '', '', 0.00);
 
 -- Fiche patient privée du cabinet de Pr. Amira Khelifi pour Youssef Ben Ali (ID 2)
 INSERT INTO `patient_fiches` (`id`, `doctor_id`, `patient_id`, `cnam_status`, `blood_group`, `allergies`, `chronic_conditions`, `admin_notes`, `updated_by`) VALUES
