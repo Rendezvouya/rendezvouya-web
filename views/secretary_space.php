@@ -155,9 +155,16 @@ $flashSuccess = $flashSuccess ?? '';
                 <div class="form-stack">
                     <?php foreach ($cabinetFiches as $f): ?>
                         <div class="history-item">
-                            <div style="display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                                 <strong><?= $e($f['patient_name']) ?></strong>
-                                <span class="badge badge-info"><?= $e($f['cnam_status']) ?></span>
+                                <div style="display:flex;align-items:center;gap:0.4rem;">
+                                    <span class="badge badge-info"><?= $e($f['cnam_status']) ?></span>
+                                    <form method="POST" action="index.php?action=secretary_delete_fiche" class="inline-form" data-confirm="Supprimer définitivement cette fiche patient et son historique ?">
+                                        <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="fiche_id" value="<?= (int) $f['id'] ?>">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Supprimer</button>
+                                    </form>
+                                </div>
                             </div>
                             <small class="muted">
                                 Tél : <?= $e($f['patient_phone'] ?: '—') ?> &bull;

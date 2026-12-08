@@ -978,6 +978,19 @@ switch ($action) {
         header('Location: index.php?action=doctor_space&tab=fiches');
         break;
 
+    case 'secretary_delete_fiche':
+        $auth->requireRole('secretary');
+        if ($method === 'POST') {
+            $sec = $auth->findById((int) $_SESSION['user_id']);
+            $empDocId = $sec?->getEmployerDoctorId() ?? 0;
+            $res = $empDocId > 0
+                ? $front->deleteCabinetFiche($empDocId, (int) ($_POST['fiche_id'] ?? 0))
+                : ['success' => false, 'errors' => ['Aucun médecin employeur associé.']];
+            $redirectWithFlash('index.php?action=secretary_space', $res);
+        }
+        header('Location: index.php?action=secretary_space');
+        break;
+
     case 'doctor_update_ordonnance':
         $auth->requireRole('doctor');
         if ($method === 'POST') {
