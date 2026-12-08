@@ -2,3 +2,4 @@
 config/secrets.php
 .env
 uploads/
+validation_equipe/
