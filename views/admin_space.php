@@ -296,7 +296,7 @@ $flashSuccess = $flashSuccess ?? '';
                     <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
                         <?php foreach ($detailCands as $c): ?>
                             <li>
-                                <strong><?= $e($c['offer_title']) ?></strong> (<?= $e($c['clinic_name']) ?> — <?= $e($c['location']) ?>)
+                                <strong><?= $e($c['offer_title']) ?></strong> (<?= $e($c['clinic_name']) ?> — <?= $e($c['governorate']) ?>)
                                 &bull; <?= (int) $c['experience_years'] ?> ans d'exp.
                                 &bull; <span class="badge badge-info"><?= $e($c['status']) ?></span>
                                 <br><small class="muted">Motivation / CV : <?= $e($c['motivation']) ?></small>

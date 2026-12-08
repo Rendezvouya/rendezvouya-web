@@ -184,7 +184,7 @@ class AdminController extends BaseController
 
         $candStmt = $this->db->prepare(
             'SELECT c.id, c.applicant_phone, c.experience_years, c.motivation, c.status, c.created_at,
-                    o.title AS offer_title, o.clinic_name, o.location
+                    o.title AS offer_title, o.clinic_name, o.governorate
              FROM candidatures c
              JOIN clinic_offers o ON c.offer_id = o.id
              WHERE c.user_id = :id
