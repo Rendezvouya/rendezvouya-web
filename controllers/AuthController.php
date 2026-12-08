@@ -156,7 +156,6 @@ class AuthController extends BaseController
                 CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
             ]);
             $raw = curl_exec($ch);
-            curl_close($ch);
         } else {
             $ctx = stream_context_create([
                 'http' => [

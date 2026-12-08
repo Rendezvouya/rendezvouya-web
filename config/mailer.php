@@ -80,7 +80,6 @@ final class Mailer
             $res = curl_exec($ch);
             $curlErr = curl_error($ch);
             $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
 
             if ($res === false) {
                 return ['sent' => false, 'error' => "Erreur réseau Webhook Google : {$curlErr}"];
@@ -164,7 +163,6 @@ final class Mailer
             $res = curl_exec($ch);
             $curlErr = curl_error($ch);
             $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
 
             if ($res === false) {
                 return ['sent' => false, 'error' => "Erreur réseau Brevo API : {$curlErr}"];
