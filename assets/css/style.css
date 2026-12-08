@@ -450,7 +450,8 @@ tbody td,
 tbody th {
     padding: 0.7rem 0.9rem;
     border-bottom: 1px solid var(--border);
-    vertical-align: top;
+    text-align: left;
+    vertical-align: middle;
 }
 
 tbody tr:last-child td,

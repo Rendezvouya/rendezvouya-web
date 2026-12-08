@@ -371,7 +371,7 @@ $flashSuccess = $flashSuccess ?? '';
                                 <small class="muted"><?= $e($u->getGovernorate()) ?></small>
                             </td>
                             <td data-label="Actions">
-                                <div class="inline-form" style="flex-wrap:wrap;">
+                                <div class="inline-form" style="flex-wrap:nowrap;white-space:nowrap;">
                                     <a href="index.php?action=admin_space&tab=users&view_user=<?= $u->getId() ?>" class="btn btn-primary btn-sm">
                                         Voir
                                     </a>
