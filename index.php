@@ -1040,15 +1040,18 @@ switch ($action) {
         $uid = (int) $_SESSION['user_id'];
         $clinic = $auth->findById($uid);
         $dash = $front->getClinicDashboardData($clinic);
+        $viewCandId = (int) ($_GET['view_cand'] ?? 0);
+        $selectedCandDetail = $viewCandId > 0 ? $front->getClinicCandidatureDetail($clinic, $viewCandId) : null;
         $front->render('clinic_space', [
-            'pageTitle'    => 'Espace Clinique — Rendezvouya',
-            'currentPage'  => 'clinic_space',
-            'csrfToken'    => $csrfToken,
-            'cartCount'    => $cartCount,
-            'clinic'       => $clinic,
-            'doctors'      => $dash['doctors'],
-            'offers'       => $dash['offers'],
-            'candidatures' => $dash['candidatures'],
+            'pageTitle'          => 'Espace Clinique — Rendezvouya',
+            'currentPage'        => 'clinic_space',
+            'csrfToken'          => $csrfToken,
+            'cartCount'          => $cartCount,
+            'clinic'             => $clinic,
+            'doctors'            => $dash['doctors'],
+            'offers'             => $dash['offers'],
+            'candidatures'       => $dash['candidatures'],
+            'selectedCandDetail' => $selectedCandDetail,
             'governorates' => AuthController::ALLOWED_GOVERNORATES,
             'flashSuccess' => $flashSuccess,
             'errors'       => $flashErrors,

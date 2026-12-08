@@ -1105,6 +1105,48 @@ class FrontController extends BaseController
     // ESPACE CLINIQUE : MEDECINS, OFFRES & CANDIDATURES RECUES
     // ------------------------------------------------------------------------
 
+    public function getClinicCandidatureDetail(UserModel $clinic, int $candidatureId): ?array
+    {
+        if ($candidatureId <= 0) {
+            return null;
+        }
+        $clinicName = $clinic->getFullName() ?: $clinic->getUsername();
+        $stmt = $this->db->prepare(
+            'SELECT c.*, o.title AS offer_title, o.clinic_name, o.contract_type, o.governorate AS offer_governorate
+             FROM candidatures c
+             INNER JOIN clinic_offers o ON o.id = c.offer_id
+             WHERE c.id = :cid AND o.clinic_name = :cname
+             LIMIT 1'
+        );
+        $stmt->execute([':cid' => $candidatureId, ':cname' => $clinicName]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+
+        $candidature = CandidatureModel::fromArray($row);
+        $applicant = $this->auth->findById($candidature->getUserId());
+        $certificates = [];
+        if ($applicant !== null && $applicant->getRole() === 'doctor') {
+            $certStmt = $this->db->prepare(
+                'SELECT id, title, institution, year_obtained, image_path
+                 FROM doctor_certificates WHERE doctor_id = :id ORDER BY year_obtained DESC, id DESC'
+            );
+            $certStmt->execute([':id' => $applicant->getId()]);
+            $certificates = $certStmt->fetchAll();
+        }
+
+        return [
+            'candidature'  => $candidature,
+            'applicant'    => $applicant,
+            'certificates' => $certificates,
+            'offerMeta'    => [
+                'contract_type' => (string) ($row['contract_type'] ?? ''),
+                'governorate'   => (string) ($row['offer_governorate'] ?? ''),
+            ],
+        ];
+    }
+
     public function getClinicDashboardData(UserModel $clinic): array
     {
         $clinicName = $clinic->getFullName() ?: $clinic->getUsername();

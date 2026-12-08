@@ -45,6 +45,74 @@ $flashSuccess = $flashSuccess ?? '';
 </div>
 
 <!-- 1. CANDIDATURES DE MEDECINS SOUHAITANT REJOINDRE LA CLINIQUE -->
+<?php if (!empty($selectedCandDetail)): ?>
+    <?php
+    /** @var CandidatureModel $detailCand */
+    $detailCand = $selectedCandDetail['candidature'];
+    /** @var UserModel|null $detailApp */
+    $detailApp = $selectedCandDetail['applicant'] ?? null;
+    $detailCerts = $selectedCandDetail['certificates'] ?? [];
+    $offerMeta = $selectedCandDetail['offerMeta'] ?? [];
+    ?>
+    <section class="card mb-24" style="border-left:4px solid var(--primary);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.9rem;">
+            <div>
+                <h2 style="margin:0;">Dossier Candidat : <?= $e($detailCand->getApplicantName()) ?></h2>
+                <small class="muted">
+                    Poste : <strong><?= $e($detailCand->getOfferTitle()) ?></strong>
+                    <?= !empty($offerMeta['contract_type']) ? ' (' . $e($offerMeta['contract_type']) . ')' : '' ?>
+                    &bull; Statut : <span class="badge badge-info"><?= $e($detailCand->getStatus()) ?></span>
+                </small>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <?php if ($detailApp !== null && $detailApp->getRole() === 'doctor'): ?>
+                    <a href="index.php?action=doctor_profile&id=<?= $detailApp->getId() ?>" class="btn btn-outline btn-sm">Profil public</a>
+                <?php endif; ?>
+                <a href="index.php?action=clinic_space" class="btn btn-outline btn-sm">Fermer</a>
+            </div>
+        </div>
+
+        <div class="grid-3 mb-16">
+            <div><strong>Email :</strong><br><?= $e($detailCand->getApplicantEmail()) ?></div>
+            <div><strong>Téléphone :</strong><br><?= $e($detailCand->getApplicantPhone()) ?></div>
+            <div><strong>Expérience :</strong><br><?= $detailCand->getExperienceYears() ?> ans</div>
+            <div><strong>Spécialité :</strong><br><?= $e($detailCand->getSpecialty() ?: ($detailApp ? $detailApp->getSpecialty() : '—')) ?></div>
+            <div><strong>Gouvernorat :</strong><br><?= $e($detailApp ? $detailApp->getGovernorate() : ($offerMeta['governorate'] ?? '—')) ?></div>
+            <div><strong>Rôle :</strong><br><?= $detailApp ? strtoupper($e($detailApp->getRole())) : 'CANDIDAT' ?></div>
+        </div>
+
+        <div style="margin-bottom:0.8rem;">
+            <strong>Motivation / CV :</strong>
+            <p class="muted" style="margin:0.25rem 0 0;"><?= nl2br($e($detailCand->getMotivation())) ?></p>
+        </div>
+
+        <?php if ($detailApp !== null && $detailApp->getBio() !== ''): ?>
+            <div style="margin-bottom:0.8rem;">
+                <strong>Bio du praticien :</strong>
+                <p class="muted" style="margin:0.25rem 0 0;"><?= nl2br($e($detailApp->getBio())) ?></p>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($detailCerts)): ?>
+            <div>
+                <strong>Diplômes &amp; Certificats (<?= count($detailCerts) ?>) :</strong>
+                <ul style="margin:0.35rem 0 0;padding-left:1.25rem;">
+                    <?php foreach ($detailCerts as $cert): ?>
+                        <li>
+                            <strong><?= $e($cert['title']) ?></strong>
+                            <?= $cert['institution'] ? ' — ' . $e($cert['institution']) : '' ?>
+                            <?= $cert['year_obtained'] ? ' (' . (int) $cert['year_obtained'] . ')' : '' ?>
+                            <?php if (!empty($cert['image_path'])): ?>
+                                — <a href="<?= $e($cert['image_path']) ?>" target="_blank">Voir justificatif</a>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+
 <section class="card mb-24">
     <h2>Candidatures reçues (Médecins &amp; Praticiens)</h2>
     <?php if (empty($candidatures)): ?>
@@ -73,7 +141,7 @@ $flashSuccess = $flashSuccess ?? '';
                         ?>
                         <tr>
                             <th scope="row">
-                                <?= $e($cand->getApplicantName()) ?><br>
+                                <a href="index.php?action=clinic_space&view_cand=<?= $cand->getId() ?>" style="color:inherit;text-decoration:underline;"><?= $e($cand->getApplicantName()) ?></a><br>
                                 <small class="muted"><?= $e($cand->getApplicantEmail()) ?> &bull; <?= $e($cand->getApplicantPhone()) ?></small>
                             </th>
                             <td data-label="Poste"><?= $e($cand->getOfferTitle()) ?></td>
@@ -82,7 +150,8 @@ $flashSuccess = $flashSuccess ?? '';
                             </td>
                             <td data-label="Statut"><span class="badge <?= $badgeClass ?>"><?= $e($st) ?></span></td>
                             <td data-label="Décision">
-                                <div class="inline-form" style="flex-wrap:wrap;gap:0.4rem;">
+                                <div class="inline-form" style="flex-wrap:nowrap;white-space:nowrap;gap:0.35rem;">
+                                    <a href="index.php?action=clinic_space&view_cand=<?= $cand->getId() ?>" class="btn btn-outline btn-sm">Voir</a>
                                     <form method="POST" action="index.php?action=clinic_candidature_status" class="inline-form">
                                         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
                                         <input type="hidden" name="candidature_id" value="<?= $cand->getId() ?>">
@@ -123,6 +192,7 @@ $flashSuccess = $flashSuccess ?? '';
                         <th scope="col">Gouvernorat</th>
                         <th scope="col">Contact</th>
                         <th scope="col">Tarif</th>
+                        <th scope="col">Profil</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -133,6 +203,7 @@ $flashSuccess = $flashSuccess ?? '';
                             <td data-label="Gouvernorat"><?= $e($doc->getGovernorate()) ?></td>
                             <td data-label="Contact"><?= $e($doc->getEmail()) ?><br><small class="muted"><?= $e($doc->getPhone()) ?></small></td>
                             <td data-label="Tarif"><strong><?= number_format($doc->getConsultationFee(), 0) ?> TND</strong></td>
+                            <td data-label="Profil"><a href="index.php?action=doctor_profile&id=<?= $doc->getId() ?>" class="btn btn-outline btn-sm">Voir profil</a></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
