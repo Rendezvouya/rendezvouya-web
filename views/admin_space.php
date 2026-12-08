@@ -202,6 +202,128 @@ $flashSuccess = $flashSuccess ?? '';
         </form>
     </section>
 
+    <!-- Fiche Détaillée Utilisateur (Read CRUD) -->
+    <?php if (!empty($selectedUserDetail)): ?>
+        <?php
+        /** @var UserModel $detailUser */
+        $detailUser = $selectedUserDetail['user'];
+        $detailCerts = $selectedUserDetail['certificates'] ?? [];
+        $detailEmp = $selectedUserDetail['employerDoctor'] ?? null;
+        $detailRdvs = $selectedUserDetail['patientAppointments'] ?? [];
+        $detailCands = $selectedUserDetail['candidatures'] ?? [];
+        $detailFiches = $selectedUserDetail['patientFiches'] ?? [];
+        ?>
+        <section class="admin-card mb-20" style="border-left: 4px solid var(--primary, #dc2626);">
+            <div class="admin-card-header">
+                <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+                    <h2 style="margin:0;">Profil &amp; Dossier : <?= $e($detailUser->getDisplayName()) ?></h2>
+                    <span class="badge badge-info"><?= strtoupper($e($detailUser->getRole())) ?></span>
+                    <span class="muted">@<?= $e($detailUser->getUsername()) ?> &bull; #<?= $detailUser->getId() ?></span>
+                </div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                    <?php if ($detailUser->getRole() === 'doctor'): ?>
+                        <a href="index.php?action=doctor_profile&id=<?= $detailUser->getId() ?>" target="_blank" class="btn btn-outline btn-sm">Voir profil public</a>
+                    <?php endif; ?>
+                    <a href="index.php?action=admin_space&tab=users<?= $search !== '' ? '&q=' . urlencode($search) : '' ?><?= $roleFilter !== '' ? '&role_filter=' . urlencode($roleFilter) : '' ?>" class="btn btn-outline btn-sm">Fermer</a>
+                </div>
+            </div>
+
+            <div class="admin-form-grid" style="margin-bottom:1rem;">
+                <div><strong>Email :</strong><br><?= $e($detailUser->getEmail()) ?></div>
+                <div><strong>Téléphone :</strong><br><?= $e($detailUser->getPhone() ?: 'Non renseigné') ?></div>
+                <div><strong>Gouvernorat :</strong><br><?= $e($detailUser->getGovernorate() ?: '—') ?></div>
+                <div><strong>Membre depuis :</strong><br><?= $e($detailUser->getCreatedAt() ?: '—') ?></div>
+                <?php if ($detailUser->getRole() === 'doctor'): ?>
+                    <div><strong>Spécialité :</strong><br><?= $e($detailUser->getSpecialty() ?: 'Médecine Générale') ?></div>
+                    <div><strong>Tarif CNOM :</strong><br><?= number_format($detailUser->getConsultationFee(), 0) ?> TND (<?= $e($detailUser->getCnamMode()) ?>)</div>
+                    <div><strong>Adresse cabinet :</strong><br><?= $e($detailUser->getAddress() ?: 'Non renseignée') ?></div>
+                    <div><strong>Activité cabinet :</strong><br><?= (int) ($selectedUserDetail['doctorRdvCount'] ?? 0) ?> RDV &bull; <?= (int) ($selectedUserDetail['doctorFicheCount'] ?? 0) ?> fiches patients</div>
+                <?php elseif ($detailUser->getRole() === 'secretary'): ?>
+                    <div>
+                        <strong>Médecin employeur :</strong><br>
+                        <?= $detailEmp ? $e(trim(($detailEmp['doctor_title'] ?: 'Dr.') . ' ' . $detailEmp['full_name']) . ' (' . $detailEmp['specialty'] . ')') : 'Non rattachée' ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($detailUser->getBio() !== ''): ?>
+                <div style="margin-bottom:1rem;">
+                    <strong>Bio / Présentation :</strong>
+                    <p class="muted" style="margin:0.25rem 0 0;"><?= nl2br($e($detailUser->getBio())) ?></p>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($detailUser->getRole() === 'doctor'): ?>
+                <div style="margin-bottom:1rem;">
+                    <strong>Diplômes &amp; Certificats (<?= count($detailCerts) ?>) :</strong>
+                    <?php if (empty($detailCerts)): ?>
+                        <p class="muted" style="margin:0.25rem 0 0;">Aucun diplôme enregistré.</p>
+                    <?php else: ?>
+                        <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
+                            <?php foreach ($detailCerts as $cert): ?>
+                                <li>
+                                    <strong><?= $e($cert['title']) ?></strong>
+                                    <?= $cert['institution'] ? ' — ' . $e($cert['institution']) : '' ?>
+                                    <?= $cert['year_obtained'] ? ' (' . (int) $cert['year_obtained'] . ')' : '' ?>
+                                    <?php if (!empty($cert['file_path'])): ?>
+                                        — <a href="<?= $e($cert['file_path']) ?>" target="_blank">Voir justificatif</a>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($detailFiches)): ?>
+                <div style="margin-bottom:1rem;">
+                    <strong>Fiches Médicales (<?= count($detailFiches) ?>) :</strong>
+                    <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
+                        <?php foreach ($detailFiches as $f): ?>
+                            <li>
+                                Cabinet <strong><?= $e($f['doctor_name']) ?></strong> — CNAM : <?= $e($f['cnam_status'] ?: 'Non vérifié') ?>
+                                <?= $f['blood_group'] ? ' &bull; Groupe : ' . $e($f['blood_group']) : '' ?>
+                                <?= $f['allergies'] ? ' &bull; Allergies : ' . $e($f['allergies']) : '' ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($detailCands)): ?>
+                <div style="margin-bottom:1rem;">
+                    <strong>Candidatures / CV envoyés (<?= count($detailCands) ?>) :</strong>
+                    <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
+                        <?php foreach ($detailCands as $c): ?>
+                            <li>
+                                <strong><?= $e($c['offer_title']) ?></strong> (<?= $e($c['clinic_name']) ?> — <?= $e($c['location']) ?>)
+                                &bull; <?= (int) $c['experience_years'] ?> ans d'exp.
+                                &bull; <span class="badge badge-info"><?= $e($c['status']) ?></span>
+                                <br><small class="muted">Motivation / CV : <?= $e($c['motivation']) ?></small>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+
+            <div>
+                <strong>Rendez-vous pris (<?= count($detailRdvs) ?>) :</strong>
+                <?php if (empty($detailRdvs)): ?>
+                    <p class="muted" style="margin:0.25rem 0 0;">Aucun rendez-vous enregistré.</p>
+                <?php else: ?>
+                    <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
+                        <?php foreach ($detailRdvs as $r): ?>
+                            <li>
+                                <?= $e($r['appointment_date']) ?> à <?= $e($r['appointment_time']) ?> — <strong><?= $e($r['doctor_name']) ?></strong> (<?= $e($r['specialty']) ?>)
+                                — <?= $e($r['visit_reason']) ?> <span class="badge badge-info"><?= $e($r['status']) ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
     <!-- Liste des Utilisateurs -->
     <section class="admin-card">
         <div class="admin-card-header">
@@ -239,7 +361,7 @@ $flashSuccess = $flashSuccess ?? '';
                         <tr>
                             <td data-label="ID">#<?= $u->getId() ?></td>
                             <th scope="row">
-                                <?= $e($u->getDisplayName()) ?><br>
+                                <a href="index.php?action=admin_space&tab=users&view_user=<?= $u->getId() ?>" style="color:inherit;text-decoration:underline;"><?= $e($u->getDisplayName()) ?></a><br>
                                 <small class="muted">@<?= $e($u->getUsername()) ?></small>
                             </th>
                             <td data-label="Contact"><?= $e($u->getEmail()) ?><br><small class="muted"><?= $e($u->getPhone() ?: '—') ?></small></td>
@@ -250,6 +372,9 @@ $flashSuccess = $flashSuccess ?? '';
                             </td>
                             <td data-label="Actions">
                                 <div class="inline-form" style="flex-wrap:wrap;">
+                                    <a href="index.php?action=admin_space&tab=users&view_user=<?= $u->getId() ?>" class="btn btn-primary btn-sm">
+                                        Voir
+                                    </a>
                                     <button
                                         type="button"
                                         class="btn btn-outline btn-sm js-edit-user"

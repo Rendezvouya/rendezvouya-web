@@ -133,6 +133,91 @@ class AdminController extends BaseController
         ];
     }
 
+    public function getUserFullDetail(int $userId): ?array
+    {
+        $this->auth->requireRole('admin');
+        $user = $this->auth->findById($userId);
+        if ($user === null) {
+            return null;
+        }
+
+        $certificates = [];
+        $doctorRdvCount = 0;
+        $doctorFicheCount = 0;
+        if ($user->getRole() === 'doctor') {
+            $certStmt = $this->db->prepare(
+                'SELECT id, title, institution, year_obtained, file_path
+                 FROM doctor_certificates WHERE doctor_id = :id ORDER BY year_obtained DESC, id DESC'
+            );
+            $certStmt->execute([':id' => $userId]);
+            $certificates = $certStmt->fetchAll();
+
+            $c1 = $this->db->prepare('SELECT COUNT(*) FROM appointments WHERE doctor_id = :id');
+            $c1->execute([':id' => $userId]);
+            $doctorRdvCount = (int) $c1->fetchColumn();
+
+            $c2 = $this->db->prepare('SELECT COUNT(*) FROM patient_fiches WHERE doctor_id = :id');
+            $c2->execute([':id' => $userId]);
+            $doctorFicheCount = (int) $c2->fetchColumn();
+        }
+
+        $employerDoctor = null;
+        if ($user->getRole() === 'secretary' && $user->getEmployerDoctorId() > 0) {
+            $empStmt = $this->db->prepare(
+                'SELECT id, doctor_title, full_name, specialty, email FROM users WHERE id = :id LIMIT 1'
+            );
+            $empStmt->execute([':id' => $user->getEmployerDoctorId()]);
+            $employerDoctor = $empStmt->fetch() ?: null;
+        }
+
+        $rdvStmt = $this->db->prepare(
+            "SELECT a.id, a.appointment_date, a.appointment_time, a.visit_reason, a.status,
+                    TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name, d.specialty
+             FROM appointments a
+             JOIN users d ON a.doctor_id = d.id
+             WHERE a.patient_id = :id
+             ORDER BY a.appointment_date DESC, a.appointment_time DESC
+             LIMIT 10"
+        );
+        $rdvStmt->execute([':id' => $userId]);
+        $patientAppointments = $rdvStmt->fetchAll();
+
+        $candStmt = $this->db->prepare(
+            'SELECT c.id, c.phone, c.experience_years, c.motivation, c.status, c.created_at,
+                    o.title AS offer_title, o.clinic_name, o.location
+             FROM candidatures c
+             JOIN clinic_offers o ON c.offer_id = o.id
+             WHERE c.user_id = :id
+             ORDER BY c.created_at DESC
+             LIMIT 10'
+        );
+        $candStmt->execute([':id' => $userId]);
+        $candidatures = $candStmt->fetchAll();
+
+        $ficheStmt = $this->db->prepare(
+            "SELECT pf.id, pf.cnam_status, pf.blood_group, pf.allergies, pf.updated_at,
+                    TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name
+             FROM patient_fiches pf
+             JOIN users d ON pf.doctor_id = d.id
+             WHERE pf.patient_id = :id
+             ORDER BY pf.updated_at DESC
+             LIMIT 10"
+        );
+        $ficheStmt->execute([':id' => $userId]);
+        $patientFiches = $ficheStmt->fetchAll();
+
+        return [
+            'user'                => $user,
+            'certificates'        => $certificates,
+            'doctorRdvCount'      => $doctorRdvCount,
+            'doctorFicheCount'    => $doctorFicheCount,
+            'employerDoctor'      => $employerDoctor,
+            'patientAppointments' => $patientAppointments,
+            'candidatures'        => $candidatures,
+            'patientFiches'       => $patientFiches,
+        ];
+    }
+
     public function createAppointment(array $post): array
     {
         $this->auth->requireRole('admin');

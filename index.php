@@ -585,14 +585,17 @@ switch ($action) {
         $search = trim((string) ($_GET['q'] ?? ''));
         $roleFilter = trim((string) ($_GET['role_filter'] ?? ''));
         $dashboard = $admin->getDashboardData($search, $roleFilter);
+        $viewUserId = (int) ($_GET['view_user'] ?? 0);
+        $selectedUserDetail = ($tab === 'users' && $viewUserId > 0) ? $admin->getUserFullDetail($viewUserId) : null;
 
         $admin->render('admin_space', [
-            'pageTitle'    => 'Back Office Administration — Rendezvouya',
-            'pageHeading'  => 'Gestion Utilisateurs, Rôles & Supervision Modules',
-            'activeTab'    => $tab,
-            'csrfToken'    => $csrfToken,
-            'search'       => $search,
-            'roleFilter'   => $roleFilter,
+            'pageTitle'          => 'Back Office Administration — Rendezvouya',
+            'pageHeading'        => 'Gestion Utilisateurs, Rôles & Supervision Modules',
+            'activeTab'          => $tab,
+            'csrfToken'          => $csrfToken,
+            'search'             => $search,
+            'roleFilter'         => $roleFilter,
+            'selectedUserDetail' => $selectedUserDetail,
             'governorates' => AuthController::ALLOWED_GOVERNORATES,
             'bloodGroups'  => AuthController::ALLOWED_BLOOD_GROUPS,
             'flashSuccess' => $flashSuccess,
