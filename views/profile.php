@@ -1,6 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel $user */
+
 $govs = $governorates ?? [];
 $specs = $specialties ?? [];
 $titles = $doctorTitles ?? ['Dr.', 'Pr.'];

@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
-/**
- * Mailer — Envoi d'emails HTML en PHP pur :
- *  1) Webhook HTTPS Google Apps Script (port 443 — gratuit via Gmail sans SMTP 587)
- *  2) API HTTPS Brevo (port 443 — compatible Railway Free/Trial)
- *  3) Repli SMTP STARTTLS (port 587 — compatible Gmail SMTP en local / XAMPP sans Composer)
- */
 final class Mailer
 {
     public static function isConfigured(): bool
@@ -23,12 +17,7 @@ final class Mailer
         return app_env('SMTP_USER') !== '' && app_env('SMTP_PASS') !== '';
     }
 
-    /**
-     * Envoie un email HTML via Webhook HTTPS (Google Apps Script), Brevo HTTPS API,
-     * ou via SMTP STARTTLS (ex: smtp.gmail.com:587).
-     *
-     * @return array{sent: bool, error?: string}
-     */
+    
     public static function sendHtml(string $toEmail, string $subject, string $htmlBody): array
     {
         if (app_env('MAIL_WEBHOOK_URL') !== '') {
@@ -41,11 +30,7 @@ final class Mailer
         return self::sendViaSmtp($toEmail, $subject, $htmlBody);
     }
 
-    /**
-     * Envoie un email HTML via un Web App Google Apps Script (HTTPS port 443).
-     *
-     * @return array{sent: bool, error?: string}
-     */
+    
     private static function sendViaWebhook(string $toEmail, string $subject, string $htmlBody): array
     {
         $url = trim(app_env('MAIL_WEBHOOK_URL', ''));
@@ -115,11 +100,7 @@ final class Mailer
         return ['sent' => false, 'error' => "Webhook Google HTTP {$statusCode} : " . substr($responseBody, 0, 200)];
     }
 
-    /**
-     * Envoie un email HTML via l'API HTTPS Brevo v3 (port 443).
-     *
-     * @return array{sent: bool, error?: string}
-     */
+    
     private static function sendViaBrevoApi(string $toEmail, string $subject, string $htmlBody): array
     {
         $apiKey = trim(app_env('BREVO_API_KEY', ''));
@@ -196,11 +177,7 @@ final class Mailer
         return ['sent' => false, 'error' => "Brevo API HTTP {$statusCode} : {$responseBody}"];
     }
 
-    /**
-     * Envoie un email HTML via SMTP STARTTLS (ex: smtp.gmail.com:587).
-     *
-     * @return array{sent: bool, error?: string}
-     */
+    
     private static function sendViaSmtp(string $toEmail, string $subject, string $htmlBody): array
     {
         $host = app_env('SMTP_HOST', 'smtp.gmail.com');

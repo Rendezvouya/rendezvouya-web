@@ -1,7 +1,4 @@
-/**
- * Rendezvouya — Sélecteur dynamique des créneaux disponibles par médecin & spécialité
- * Charge les créneaux réels (libres / occupés) depuis index.php?action=doctor_slots
- */
+
 document.addEventListener('DOMContentLoaded', () => {
     const pickers = document.querySelectorAll('.js-slot-picker[data-doctor-id]');
     if (!pickers.length) return;

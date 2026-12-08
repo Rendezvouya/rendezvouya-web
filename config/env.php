@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * Helper simple pour lire les variables d'environnement (Railway / Docker / Production)
- * avec repli sur config/secrets.php en local (fichier ignoré par Git).
- */
 if (!function_exists('app_env')) {
     function app_env(string $key, string $default = ''): string
     {

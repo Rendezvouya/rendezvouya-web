@@ -4,21 +4,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
-/**
- * AiClient — Client Gemini API pour l'orientation médicale (Module 6 Rendezvouya).
- * Utilise GEMINI_API_KEY (et GEMINI_MODEL optionnel) via .env / config/secrets.php.
- * Retourne null en cas d'absence de clé, d'erreur réseau ou de réponse invalide
- * afin de permettre un repli transparent sur le moteur de règles hors-ligne.
- */
 final class AiClient
 {
-    /**
-     * Analyse des symptômes via Gemini et retourne une orientation structurée :
-     * ['specialty' => string, 'is_emergency' => bool, 'urgency_badge' => string, 'guidance' => string]
-     * ou null si le service IA n'est pas configuré / indisponible.
-     *
-     * @param string[] $allowedSpecialties
-     */
+    
     public static function triageSymptoms(string $symptoms, string $ageGroup, array $allowedSpecialties): ?array
     {
         $apiKey = app_env('GEMINI_API_KEY', '');
@@ -123,7 +111,7 @@ final class AiClient
             return null;
         }
 
-        // Nettoyer d'éventuelles balises markdown ```json ... ```
+        
         $text = trim(preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text)) ?? $text);
         $result = json_decode($text, true);
         if (!is_array($result)) {

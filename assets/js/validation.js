@@ -1,6 +1,4 @@
-/**
- * Rendezvouya — Validation Client JavaScript + Interactions UI
- */
+
 document.addEventListener('DOMContentLoaded', () => {
     const supportsUserInvalid = CSS.supports('selector(:user-invalid)');
 
@@ -91,7 +89,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
     };
 
-    // Validation après interaction (blur) puis à la saisie si déjà touché, et à la soumission
     document.querySelectorAll('form[data-validate="true"]').forEach((form) => {
         const inputs = form.querySelectorAll('input, select, textarea');
         inputs.forEach((input) => {
@@ -154,7 +151,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Menu mobile responsive
     const navToggle = document.getElementById('nav-toggle');
     const navMenu = document.getElementById('primary-nav-links');
     if (navToggle && navMenu) {
@@ -165,7 +161,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Affichage conditionnel des champs carte bancaire / e-Dinar
     const paymentSelect = document.getElementById('chk_method');
     const cardFields = document.getElementById('card-fields-group');
     if (paymentSelect && cardFields) {
@@ -177,7 +172,6 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleCardFields();
     }
 
-    // Confirmation suppression
     document.querySelectorAll('form[data-confirm]').forEach((form) => {
         form.addEventListener('submit', (event) => {
             const msg = form.getAttribute('data-confirm') || 'Confirmer cette action ?';
@@ -187,7 +181,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Back Office RDV : type de patient (normal / médecin), recherche par nom et exclusion du médecin choisi comme patient
     const rdvPatType = document.getElementById('rdv_patient_type');
     const rdvPatSearch = document.getElementById('rdv_patient_search');
     const rdvPatSelect = document.getElementById('rdv_patient_select');
@@ -312,7 +305,6 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshPatients();
     }
 
-    // Affichage dynamique des champs Médecin dans l'Admin (Création & Édition)
     const bindDoctorRoleFields = (roleSelect, fieldSelector) => {
         if (!roleSelect) return () => {};
         const groups = document.querySelectorAll(fieldSelector);
@@ -350,7 +342,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const editRoleSelect = document.getElementById('edit_role');
     const syncEditFields = bindDoctorRoleFields(editRoleSelect, '.js-edit-doctor-field');
 
-    // Panneau d'édition utilisateur (Back Office)
     const editPanel = document.getElementById('edit-user-panel');
     const closeEditBtn = document.getElementById('close-edit-panel');
     if (editPanel) {
@@ -387,7 +378,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Inscription : affichage dynamique des champs Médecin (Dr./Pr., spécialité, tarif)
     const regRole = document.getElementById('reg_role');
     const regDoctorFields = document.getElementById('register-doctor-fields');
     if (regRole && regDoctorFields) {
@@ -430,7 +420,6 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleRoleFields();
     }
 
-    // Connexion : pré-remplir l'email dans "Mot de passe oublié ?"
     const forgotLink = document.getElementById('forgot-password-link');
     const loginEmail = document.getElementById('login_email');
     if (forgotLink && loginEmail) {

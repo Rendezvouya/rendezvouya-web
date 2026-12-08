@@ -8,9 +8,6 @@ require_once __DIR__ . '/../config/mailer.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/BaseController.php';
 
-/**
- * AuthController — Authentification, Sécurité Sessions/CSRF, RBAC & CRUD Complet Utilisateurs (Workshop 1 + Module 1)
- */
 class AuthController extends BaseController
 {
     private PDO $db;
@@ -32,10 +29,7 @@ class AuthController extends BaseController
         $this->db = Database::getConnexion();
     }
 
-    /**
-     * Tarif officiel réglementé par le Conseil National de l'Ordre des Médecins (CNOM Tunisie).
-     * Le médecin ne fixe pas librement son tarif : il dépend de sa catégorie (C, CS, CNPSY, PSY).
-     */
+    
     public static function getRegulatedConsultationFee(string $specialty): array
     {
         $spec = mb_strtolower(trim($specialty), 'UTF-8');
@@ -71,9 +65,9 @@ class AuthController extends BaseController
         ];
     }
 
-    // ------------------------------------------------------------------------
-    // CONTRÔLE D'ACCÈS & SÉCURITÉ CSRF (Workshop 1)
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function isAuthenticated(): bool
     {
@@ -124,10 +118,7 @@ class AuthController extends BaseController
         return hash_equals($sessionToken, $token);
     }
 
-    /**
-     * Vérification serveur Cloudflare Turnstile (Siteverify).
-     * Fail-closed si TURNSTILE_SECRET est configuré.
-     */
+    
     public function verifyTurnstile(?string $token, string $expectedAction): bool
     {
         $secret = app_env('TURNSTILE_SECRET', '');
@@ -181,9 +172,9 @@ class AuthController extends BaseController
         return true;
     }
 
-    // ------------------------------------------------------------------------
-    // INSCRIPTION, CONNEXION & DÉCONNEXION
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     private function stripDoctorPrefix(string $fullName): string
     {
@@ -221,7 +212,7 @@ class AuthController extends BaseController
             if ($specialty === '') {
                 $errors[] = 'La spécialité est obligatoire pour un compte médecin.';
             }
-            // Tarif automatiquement imposé selon la grille officielle CNOM Tunisie
+            
             $fee = self::getRegulatedConsultationFee($specialty)['fee'];
         } else {
             $doctorTitle = '';
@@ -273,7 +264,7 @@ class AuthController extends BaseController
             ];
         }
 
-        // SÉCURITÉ : Seuls 'user', 'doctor' et 'clinic' sont autorisés (jamais 'admin').
+        
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
         $stmt = $this->db->prepare(
@@ -446,7 +437,7 @@ class AuthController extends BaseController
 
         $user = $this->findByEmail($email);
         if ($user === null || !password_verify($password, $user->getPassword())) {
-            // SÉCURITÉ : Message volontairement générique pour éviter l'énumération d'emails.
+            
             return [
                 'success' => false,
                 'errors'  => ['Email ou mot de passe incorrect.'],
@@ -454,13 +445,13 @@ class AuthController extends BaseController
             ];
         }
 
-        // Rehash automatique si l'algorithme par défaut évolue
+        
         if (password_needs_rehash($user->getPassword(), PASSWORD_DEFAULT)) {
             $rehashStmt = $this->db->prepare('UPDATE users SET password = :pw WHERE id = :id');
             $rehashStmt->execute([':pw' => password_hash($password, PASSWORD_DEFAULT), ':id' => $user->getId()]);
         }
 
-        // SÉCURITÉ : Prévention du détournement / fixation de session
+        
         session_regenerate_id(true);
 
         $_SESSION['user_id'] = $user->getId();
@@ -502,9 +493,9 @@ class AuthController extends BaseController
         session_destroy();
     }
 
-    // ------------------------------------------------------------------------
-    // REQUETES READ UTILISATEURS & STATISTIQUES
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function findByEmail(string $email): ?UserModel
     {
@@ -535,9 +526,7 @@ class AuthController extends BaseController
         return (int) $stmt->fetchColumn() > 0;
     }
 
-    /**
-     * @return UserModel[]
-     */
+    
     public function getAllUsers(string $search = '', string $roleFilter = ''): array
     {
         $sql = 'SELECT * FROM users WHERE 1=1';
@@ -583,9 +572,9 @@ class AuthController extends BaseController
         return (int) $stmt->fetchColumn();
     }
 
-    // ------------------------------------------------------------------------
-    // CRUD COMPLET ADMIN : CREATE / UPDATE / DELETE UTILISATEURS & ROLES
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function createUserByAdmin(array $post): array
     {
@@ -787,9 +776,9 @@ class AuthController extends BaseController
         return ['success' => true, 'message' => 'Utilisateur « ' . $user->getUsername() . ' » supprimé définitivement.'];
     }
 
-    // ------------------------------------------------------------------------
-    // MODULE 1 FRONT OFFICE : PROFIL UTILISATEUR, FICHE MEDICALE & HISTORIQUE
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function updateUserProfile(int $userId, array $post, array $files = []): array
     {
@@ -819,7 +808,7 @@ class AuthController extends BaseController
         $cnamMode = $existing->getRole() === 'doctor'
             ? trim((string) ($post['cnam_mode'] ?? $existing->getCnamMode()))
             : $existing->getCnamMode();
-        // Tarif réglementé par l'État / CNOM (jamais saisi librement par le médecin)
+        
         $fee = $existing->getRole() === 'doctor'
             ? self::getRegulatedConsultationFee($specialty)['fee']
             : 0.0;
@@ -1011,9 +1000,9 @@ class AuthController extends BaseController
         ]);
     }
 
-    // ------------------------------------------------------------------------
-    // UPLOAD SECURISE D'IMAGES (PHOTO DE PROFIL & CERTIFICATS MEDECIN)
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     private function handleImageUpload(array $file, string $subDir, array &$errors): ?string
     {
@@ -1130,13 +1119,11 @@ class AuthController extends BaseController
         return ['success' => true, 'message' => 'Certificat supprimé.'];
     }
 
-    // ------------------------------------------------------------------------
-    // GESTION DES SECRETAIRES ASSIGNÉES PAR UN MEDECIN
-    // ------------------------------------------------------------------------
+    
+    
+    
 
-    /**
-     * @return UserModel[]
-     */
+    
     public function getDoctorSecretaries(int $doctorId): array
     {
         $stmt = $this->db->prepare(
@@ -1220,9 +1207,7 @@ class AuthController extends BaseController
         return ['success' => true, 'message' => 'Accès de la secrétaire révoqué (compte détaché du cabinet).'];
     }
 
-    /**
-     * Permet à un médecin de relier une secrétaire déjà inscrite par son adresse email.
-     */
+    
     public function linkExistingSecretaryByEmail(int $doctorId, string $email): array
     {
         $email = trim($email);

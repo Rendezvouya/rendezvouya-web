@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * Auto-seeder exécuté au démarrage du conteneur Railway/Docker.
- * Si la table `users` n'existe pas encore dans la base MySQL cible,
- * importe automatiquement database.sql puis database_doctors_seed.sql.
- */
 require_once __DIR__ . '/database.php';
 
 try {
@@ -25,7 +20,7 @@ try {
             continue;
         }
         $sql = (string) file_get_contents($file);
-        // Supprimer CREATE DATABASE / USE pour importer directement dans la base Railway (ex: `railway`)
+        
         $sql = preg_replace('/^\s*CREATE\s+DATABASE\b.*?;/ims', '', $sql) ?? $sql;
         $sql = preg_replace('/^\s*USE\s+`?[^`;\s]+`?\s*;/im', '', $sql) ?? $sql;
         $pdo->exec($sql);

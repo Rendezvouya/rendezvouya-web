@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/env.php';
 
-/**
- * Classe Database — Pattern Singleton PDO (Workshop 1 + Cloud Railway/Render ready)
- * Supporte XAMPP local (localhost/rendezvouya_db) et les variables Railway (MYSQLHOST, MYSQL_URL...).
- */
 final class Database
 {
     private static ?PDO $pdo = null;

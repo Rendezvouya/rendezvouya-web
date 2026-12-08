@@ -13,14 +13,6 @@ require_once __DIR__ . '/../models/OrderModel.php';
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/AuthController.php';
 
-/**
- * FrontController — Orchestration des 6 Modules Front Office Rendezvouya :
- * 1. Espace Utilisateur (Fiche & Historique)
- * 2. Annuaire Med.tn "1-2-3 Ultra-Simple" + RDV Calendrier
- * 3. Cliniques / Offres / Candidatures
- * 4 & 5. Produits / Catégories / Panier / Paiement Carte & e-Dinar
- * 6. Chat IA Symptômes -> Médecin + Secrétaire IA
- */
 class FrontController extends BaseController
 {
     private PDO $db;
@@ -32,13 +24,11 @@ class FrontController extends BaseController
         $this->auth = $auth;
     }
 
-    // ------------------------------------------------------------------------
-    // MODULE 2 : ANNUAIRE MEDECINS & PRISE DE RDV
-    // ------------------------------------------------------------------------
+    
+    
+    
 
-    /**
-     * Liste simple des spécialités médicales disponibles.
-     */
+    
     public function getMedSpecialtyCatalog(): array
     {
         return [
@@ -58,9 +48,7 @@ class FrontController extends BaseController
         ];
     }
 
-    /**
-     * @return UserModel[]
-     */
+    
     public function getDoctors(
         string $specialty = '',
         string $governorate = '',
@@ -98,7 +86,7 @@ class FrontController extends BaseController
             $doctors[] = UserModel::fromArray($row);
         }
 
-        // Tri du plus proche au plus loin selon la position de l'utilisateur (Haversine)
+        
         if ($userLat !== null && $userLng !== null) {
             $dist = static function (?float $lat, ?float $lng) use ($userLat, $userLng): float {
                 if ($lat === null || $lng === null) {
@@ -120,10 +108,7 @@ class FrontController extends BaseController
         return $doctors;
     }
 
-    /**
-     * Durée moyenne officielle d'une consultation selon la spécialité (en minutes).
-     * Empêche tout chevauchement de rendez-vous.
-     */
+    
     public static function getSpecialtyDurationMinutes(string $specialty): int
     {
         $s = mb_strtolower(trim($specialty), 'UTF-8');
@@ -142,7 +127,7 @@ class FrontController extends BaseController
         ) {
             return 30;
         }
-        // Médecine Générale, Dermatologie, Pédiatrie, Ophtalmologie, ORL
+        
         return 20;
     }
 
@@ -154,10 +139,7 @@ class FrontController extends BaseController
         return ((int) $m[1]) * 60 + ((int) $m[2]);
     }
 
-    /**
-     * Vérifie tout chevauchement d'intervalle horaire [début, début + durée)
-     * pour le médecin ET pour le patient (même chez un autre médecin).
-     */
+    
     public static function findAppointmentConflict(
         PDO $db,
         int $patientId,
@@ -213,11 +195,7 @@ class FrontController extends BaseController
         return null;
     }
 
-    /**
-     * Génère les créneaux horaires exacts (matin 08:30–12:30, après-midi 14:00–17:30)
-     * espacés de la durée de la spécialité, avec état libre / occupé pour une date donnée
-     * (tient compte des RDV du médecin et des RDV existants du patient chez d'autres médecins).
-     */
+    
     public function getDoctorScheduleSlots(int $doctorId, string $specialty, string $date, int $patientId = 0): array
     {
         $duration = self::getSpecialtyDurationMinutes($specialty);
@@ -249,8 +227,8 @@ class FrontController extends BaseController
 
         $slots = [];
         $windows = [
-            [8 * 60 + 30, 12 * 60 + 30],  // 08:30 -> 12:30
-            [14 * 60,     17 * 60 + 30],  // 14:00 -> 17:30
+            [8 * 60 + 30, 12 * 60 + 30],  
+            [14 * 60,     17 * 60 + 30],  
         ];
 
         foreach ($windows as [$startMin, $endMin]) {
@@ -312,7 +290,7 @@ class FrontController extends BaseController
             $errors[] = 'Veuillez préciser le motif de la consultation (3 à 150 caractères).';
         }
 
-        // Vérifie l'absence de chevauchement horaire pour le médecin et pour le patient (tous médecins confondus)
+        
         if (empty($errors) && $doctor !== null) {
             $duration = self::getSpecialtyDurationMinutes($doctor->getSpecialty());
             $conflict = self::findAppointmentConflict($this->db, $patientId, $doctorId, $date, $time, $duration);
@@ -380,7 +358,7 @@ class FrontController extends BaseController
             return ['success' => false, 'errors' => ['Créneau horaire invalide pour la durée de consultation (' . $schedule['duration'] . ' min) de cette spécialité.']];
         }
 
-        // Règle métier : anti-double réservation & anti-chevauchement (médecin + patient tous médecins)
+        
         $conflict = self::findAppointmentConflict($this->db, $userId, $doctorId, $date, $time, (int) $schedule['duration'], $appointmentId);
         if ($conflict !== null) {
             return ['success' => false, 'errors' => [$conflict]];
@@ -427,9 +405,7 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => "Rendez-vous #{$appointmentId} supprimé de votre historique."];
     }
 
-    /**
-     * @return AppointmentModel[]
-     */
+    
     public function getUserAppointments(int $userId, string $role = 'user'): array
     {
         $sql = "SELECT a.*, p.full_name AS patient_name, TRIM(CONCAT(d.doctor_title, ' ', d.full_name)) AS doctor_name, d.specialty AS doctor_specialty, d.governorate AS doctor_governorate
@@ -454,13 +430,11 @@ class FrontController extends BaseController
         return $list;
     }
 
-    // ------------------------------------------------------------------------
-    // MODULE 3 : CLINIQUE / OFFRE / CANDIDATURE
-    // ------------------------------------------------------------------------
+    
+    
+    
 
-    /**
-     * @return ClinicOfferModel[]
-     */
+    
     public function getClinicOffers(string $governorate = ''): array
     {
         $sql = "SELECT * FROM clinic_offers WHERE status = 'open'";
@@ -520,7 +494,7 @@ class FrontController extends BaseController
         if (!$offer) {
             $errors[] = 'L\'offre sélectionnée n\'existe plus ou est clôturée.';
         } else {
-            // Règle métier : un candidat ne peut pas postuler deux fois à la même offre
+            
             $dup = $this->db->prepare('SELECT COUNT(*) FROM candidatures WHERE offer_id = :oid AND user_id = :uid');
             $dup->execute([':oid' => $offerId, ':uid' => $userId]);
             if ((int) $dup->fetchColumn() > 0) {
@@ -569,9 +543,7 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => 'Votre candidature pour « ' . $offer['title'] . ' » a été transmise à la clinique.'];
     }
 
-    /**
-     * @return CandidatureModel[]
-     */
+    
     public function getUserCandidatures(int $userId): array
     {
         $stmt = $this->db->prepare(
@@ -648,9 +620,9 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => "Candidature #{$candId} retirée."];
     }
 
-    // ------------------------------------------------------------------------
-    // MODULES 4 & 5 : PRODUIT / CATEGORIE // PANIER / CARTE / PAIEMENT
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function getCategories(): array
     {
@@ -658,9 +630,7 @@ class FrontController extends BaseController
         return $stmt->fetchAll();
     }
 
-    /**
-     * @return ProductModel[]
-     */
+    
     public function getProducts(int $categoryId = 0): array
     {
         $sql = 'SELECT p.*, c.name AS category_name
@@ -866,9 +836,7 @@ class FrontController extends BaseController
         ];
     }
 
-    /**
-     * @return OrderModel[]
-     */
+    
     public function getUserOrders(int $userId): array
     {
         $stmt = $this->db->prepare(
@@ -945,9 +913,9 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => "Commande #{$orderId} annulée et supprimée."];
     }
 
-    // ------------------------------------------------------------------------
-    // MODULE 6 : CHAT IA ORIENTATION SYMPTOMES -> MEDECIN + SECRETAIRE IA
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function analyzeSymptomsAndOrient(int $userId, array $post): array
     {
@@ -967,10 +935,10 @@ class FrontController extends BaseController
 
         $lower = mb_strtolower($symptoms, 'UTF-8');
 
-        // Détection de sécurité d'urgence vitale (SAMU 190 Tunisie) — toujours évaluée
+        
         $regexEmergency = preg_match('/(douleur\s*thoracique|oppression|perte\s*de\s*connaissance|paralysie|avc|détresse\s*respiratoire|saignement\s*abondant|étouffement|chest\s*pain|sadr)/ui', $lower) === 1;
 
-        // 1. Tentative d'analyse via Gemini API (si GEMINI_API_KEY est configurée)
+        
         $allowedSpecialties = array_keys($this->getMedSpecialtyCatalog());
         $geminiResult = AiClient::triageSymptoms($symptoms, $ageGroup, $allowedSpecialties);
 
@@ -984,7 +952,7 @@ class FrontController extends BaseController
                 $guidance = 'ALERTE URGENCE : Contactez immédiatement le SAMU 190 ou rendez-vous aux urgences les plus proches. ' . $guidance;
             }
         } else {
-            // 2. Repli automatique sur le moteur de règles hors-ligne
+            
             $aiSource = 'rules';
             $isEmergency = $regexEmergency;
             $specialty = 'Médecine Générale';
@@ -1077,9 +1045,9 @@ class FrontController extends BaseController
         return $stmt->fetchAll();
     }
 
-    // ------------------------------------------------------------------------
-    // ESPACE MEDECIN : GESTION DE L'AGENDA & STATUT RDV
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function updateDoctorAppointmentStatus(int $appointmentId, int $doctorId, string $status): array
     {
@@ -1101,9 +1069,9 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => 'Statut du rendez-vous mis à jour.'];
     }
 
-    // ------------------------------------------------------------------------
-    // ESPACE CLINIQUE : MEDECINS, OFFRES & CANDIDATURES RECUES
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function getClinicCandidatureDetail(UserModel $clinic, int $candidatureId): ?array
     {
@@ -1151,7 +1119,7 @@ class FrontController extends BaseController
     {
         $clinicName = $clinic->getFullName() ?: $clinic->getUsername();
 
-        // Médecins rattachés à la clinique (même gouvernorat uniquement)
+        
         $stmtDoc = $this->db->prepare(
             "SELECT * FROM users WHERE role = 'doctor' AND governorate = :gov ORDER BY full_name ASC"
         );
@@ -1161,7 +1129,7 @@ class FrontController extends BaseController
             $doctors[] = UserModel::fromArray($row);
         }
 
-        // Offres de cette clinique (ou toutes si la clinique n'a pas encore publié)
+        
         $stmtOff = $this->db->prepare(
             'SELECT * FROM clinic_offers WHERE clinic_name = :cname ORDER BY id DESC'
         );
@@ -1171,7 +1139,7 @@ class FrontController extends BaseController
             $offers[] = ClinicOfferModel::fromArray($row);
         }
 
-        // Candidatures reçues pour les offres de cette clinique (jointure candidatures + clinic_offers)
+        
         $stmtCand = $this->db->prepare(
             'SELECT c.*, o.title AS offer_title, o.clinic_name
              FROM candidatures c
@@ -1354,13 +1322,11 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => "Candidature #{$candidatureId} supprimée."];
     }
 
-    // ------------------------------------------------------------------------
-    // FICHES PATIENTS PRIVEES DU CABINET (MEDECIN + SECRETAIRE)
-    // ------------------------------------------------------------------------
+    
+    
+    
 
-    /**
-     * Retourne toutes les fiches patients du cabinet d'un médecin (filtrables par nom/tél/email) + leurs consultations.
-     */
+    
     public function getCabinetFiches(int $doctorId, string $search = ''): array
     {
         $sql = 'SELECT pf.*, u.full_name AS patient_name, u.email AS patient_email, u.phone AS patient_phone, u.governorate AS patient_gov
@@ -1399,9 +1365,7 @@ class FrontController extends BaseController
         return $fiches;
     }
 
-    /**
-     * Liste des patients du cabinet (ayant déjà pris RDV avec ce médecin ou tous les patients inscrits).
-     */
+    
     public function getSelectablePatientsForCabinet(int $doctorId): array
     {
         $stmt = $this->db->prepare(
@@ -1415,9 +1379,7 @@ class FrontController extends BaseController
         return $stmt->fetchAll();
     }
 
-    /**
-     * Création ou mise à jour de la fiche administrative/médicale par la Secrétaire ou le Médecin.
-     */
+    
     public function saveCabinetFiche(int $doctorId, int $actorUserId, array $post): array
     {
         $patientId = (int) ($post['patient_id'] ?? 0);
@@ -1427,7 +1389,7 @@ class FrontController extends BaseController
             return ['success' => false, 'errors' => ['Patient introuvable.']];
         }
 
-        // Conserver les champs existants non présents dans le formulaire (ex: création rapide médecin)
+        
         $existingStmt = $this->db->prepare('SELECT * FROM patient_fiches WHERE doctor_id = :did AND patient_id = :pid LIMIT 1');
         $existingStmt->execute([':did' => $doctorId, ':pid' => $patientId]);
         $existing = $existingStmt->fetch() ?: null;
@@ -1478,9 +1440,7 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => 'Fiche patient enregistrée dans le cabinet.'];
     }
 
-    /**
-     * Ajout d'une consultation / ordonnance — STRICTEMENT réservé au Médecin.
-     */
+    
     public function addOrdonnanceEntry(int $doctorId, array $post): array
     {
         $ficheId = (int) ($post['fiche_id'] ?? 0);
@@ -1506,7 +1466,7 @@ class FrontController extends BaseController
             return ['success' => false, 'errors' => $errors];
         }
 
-        // Vérifier que cette fiche appartient bien à ce médecin
+        
         $check = $this->db->prepare('SELECT id FROM patient_fiches WHERE id = :fid AND doctor_id = :did');
         $check->execute([':fid' => $ficheId, ':did' => $doctorId]);
         if (!$check->fetch()) {
@@ -1604,9 +1564,9 @@ class FrontController extends BaseController
         return ['success' => true, 'message' => "Ordonnance #{$entryId} supprimée."];
     }
 
-    // ------------------------------------------------------------------------
-    // RECRUTEMENT DE SECRETAIRE PAR UN MEDECIN (OFFRES & CANDIDATURES)
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function getDoctorSecretaryRecruitment(UserModel $doctor): array
     {

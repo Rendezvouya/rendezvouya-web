@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * AppointmentModel — Entité pure MVC pour les Rendez-vous Médicaux (Module 2)
- */
 class AppointmentModel
 {
     private int $id = 0;

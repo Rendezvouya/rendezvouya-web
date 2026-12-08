@@ -1,12 +1,5 @@
 <?php
-/**
- * Calendrier mensuel réutilisable (Patient & Médecin)
- * Variables attendues :
- *   - AppointmentModel[] $appointments
- *   - string $calendarMonth (format YYYY-MM)
- *   - string $calendarAction (ex: 'user_space' ou 'doctor_space')
- *   - string $calendarRole ('patient' ou 'doctor')
- */
+
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
 $calendarMonth = preg_match('/^\d{4}-\d{2}$/', (string) ($calendarMonth ?? '')) ? (string) $calendarMonth : date('Y-m');
 $calendarAction = (string) ($calendarAction ?? 'user_space');
@@ -14,7 +7,7 @@ $calendarRole = (string) ($calendarRole ?? 'patient');
 
 $firstDayTs = strtotime($calendarMonth . '-01');
 $daysInMonth = (int) date('t', $firstDayTs);
-$startWeekday = (int) date('N', $firstDayTs); // 1 (Lun) .. 7 (Dim)
+$startWeekday = (int) date('N', $firstDayTs); 
 $prevMonth = date('Y-m', strtotime('-1 month', $firstDayTs));
 $nextMonth = date('Y-m', strtotime('+1 month', $firstDayTs));
 $today = date('Y-m-d');
@@ -26,7 +19,6 @@ $monthsFr = [
 ];
 $monthLabel = ($monthsFr[date('m', $firstDayTs)] ?? date('F', $firstDayTs)) . ' ' . date('Y', $firstDayTs);
 
-// Regrouper les RDV par date (YYYY-MM-DD)
 $eventsByDate = [];
 foreach (($appointments ?? []) as $rdv) {
     $d = $rdv->getAppointmentDate();

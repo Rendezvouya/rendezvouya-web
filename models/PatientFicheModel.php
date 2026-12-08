@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * PatientFicheModel — Entité pure MVC pour Dossier Patient Cabinet (Module 4)
- */
 class PatientFicheModel
 {
     private int $id = 0;

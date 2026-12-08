@@ -1,7 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var ProductModel[] $products */
-/** @var OrderModel[] $orders */
+
 $categories = $categories ?? [];
 $products = $products ?? [];
 $selectedCategory = (int) ($selectedCategory ?? 0);

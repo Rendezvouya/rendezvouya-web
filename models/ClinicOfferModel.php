@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * ClinicOfferModel — Entité pure MVC pour les Offres Cliniques (Module 3)
- */
 class ClinicOfferModel
 {
     private int $id = 0;

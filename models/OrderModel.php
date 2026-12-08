@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * OrderModel — Entité pure MVC pour Commandes & Paiement Carte (Module 5)
- */
 class OrderModel
 {
     private int $id = 0;

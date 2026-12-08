@@ -1,8 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel $secretary */
-/** @var UserModel|null $employerDoctor */
-/** @var AppointmentModel[] $appointments */
+
 $appointments = $appointments ?? [];
 $cabinetFiches = $cabinetFiches ?? [];
 $patientsList = $patientsList ?? [];
@@ -37,7 +35,7 @@ $flashSuccess = $flashSuccess ?? '';
 <?php if ($employerDoctor === null): ?>
     <div class="alert alert-warning">Aucun médecin employeur n'est actuellement associé à votre compte.</div>
 <?php else: ?>
-    <!-- 1. AGENDA DU MEDECIN -->
+    
     <?php
     $calendarAction = 'secretary_space';
     $calendarRole = 'doctor';
@@ -89,7 +87,7 @@ $flashSuccess = $flashSuccess ?? '';
         <?php endif; ?>
     </section>
 
-    <!-- 2. FICHES PATIENTS DU CABINET (CREATION / MISE A JOUR ADMINISTRATIVE & CNAM) -->
+    
     <div class="grid-2 mb-24">
         <section class="card">
             <h2>Créer / Mettre à jour une Fiche Patient</h2>

@@ -1,6 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel $doctor */
+
 $certificates = $certificates ?? [];
 $tariffInfo = $tariffInfo ?? AuthController::getRegulatedConsultationFee($doctor->getSpecialty());
 $errors = $errors ?? [];
@@ -25,7 +25,6 @@ $isLogged = isset($_SESSION['user_id'], $_SESSION['role']);
     </div>
 <?php endif; ?>
 
-<!-- EN-TETE PROFIL PROFESSIONNEL (STYLE LINKEDIN) -->
 <section class="card mb-24">
     <div class="linkedin-hero">
         <?php if ($doctor->getAvatarPath() !== ''): ?>
@@ -66,7 +65,7 @@ $isLogged = isset($_SESSION['user_id'], $_SESSION['role']);
 
 <div class="grid-2 mb-24">
     <div class="form-stack">
-        <!-- A PROPOS -->
+        
         <section class="card">
             <h2><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> À propos &amp; Parcours</h2>
             <?php if ($doctor->getBio() !== ''): ?>
@@ -76,7 +75,7 @@ $isLogged = isset($_SESSION['user_id'], $_SESSION['role']);
             <?php endif; ?>
         </section>
 
-        <!-- DIPLOMES & CERTIFICATS -->
+        
         <section class="card">
             <h2><i class="fa-solid fa-award" aria-hidden="true"></i> Diplômes &amp; Certificats</h2>
             <?php if (empty($certificates)): ?>
@@ -105,7 +104,7 @@ $isLogged = isset($_SESSION['user_id'], $_SESSION['role']);
     </div>
 
     <div class="form-stack">
-        <!-- LOCALISATION DU CABINET -->
+        
         <?php if ($doctor->getLatitude() !== null && $doctor->getLongitude() !== null): ?>
             <section class="card">
                 <h2><i class="fa-solid fa-map-pin" aria-hidden="true"></i> Localisation du cabinet</h2>
@@ -118,7 +117,7 @@ $isLogged = isset($_SESSION['user_id'], $_SESSION['role']);
             </section>
         <?php endif; ?>
 
-        <!-- PRISE DE RDV -->
+        
         <section class="card">
             <h2><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Prendre Rendez-vous</h2>
             <?php if (!$isLogged): ?>

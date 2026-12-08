@@ -2,12 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * Rendezvouya — Front Controller MVC (Workshop 1 : Sessions & Sécurité PHP + Workshop 2)
- * Point d'entrée unique ?action=...
- */
-
-// 1. DURCISSEMENT DES COOKIES DE SESSION AVANT session_start() (Workshop 1)
 ini_set('session.use_strict_mode', '1');
 ini_set('session.cookie_httponly', '1');
 ini_set('session.cookie_samesite', 'Lax');
@@ -17,7 +11,6 @@ if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
 
 session_start();
 
-// 2. EN-TETES HTTP DE SECURITE (Protection Clickjacking, Sniffing, XSS/CSP)
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
@@ -31,7 +24,6 @@ $auth = new AuthController();
 $front = new FrontController($auth);
 $admin = new AdminController($auth);
 
-// 3. EXPIRATION AUTOMATIQUE APRES 30 MINUTES D'INACTIVITE (1800 secondes)
 $sessionLifetime = 1800;
 if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activity']) > $sessionLifetime) {
     $auth->logout();
@@ -65,7 +57,6 @@ $defaultAction = $auth->isAuthenticated() ? $homeForRole((string) ($_SESSION['ro
 $action = (string) ($_GET['action'] ?? $defaultAction);
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
-// 4. VERIFICATION CSRF SYSTEMATIQUE SUR TOUTES LES REQUETES POST
 if ($method === 'POST') {
     $submittedToken = $_POST['csrf_token'] ?? null;
     if (!$auth->verifyCsrfToken(is_string($submittedToken) ? $submittedToken : null)) {
@@ -74,12 +65,10 @@ if ($method === 'POST') {
     }
 }
 
-// Flash messages stockés temporairement en session après PRG (Post/Redirect/Get)
 $flashSuccess = (string) ($_SESSION['flash_success'] ?? '');
 $flashErrors = is_array($_SESSION['flash_errors'] ?? null) ? $_SESSION['flash_errors'] : [];
 unset($_SESSION['flash_success'], $_SESSION['flash_errors']);
 
-// Helper pour redirection Post/Redirect/Get avec flash
 $redirectWithFlash = static function (string $targetUrl, array $result): void {
     if (!empty($result['success'])) {
         $_SESSION['flash_success'] = (string) ($result['message'] ?? 'Opération réussie.');
@@ -90,7 +79,6 @@ $redirectWithFlash = static function (string $targetUrl, array $result): void {
     exit;
 };
 
-// 5. ROUTAGE DES ACTIONS FRONT OFFICE & BACK OFFICE
 switch ($action) {
     case 'home':
         $allDoctors = $front->getDoctors();
@@ -318,7 +306,7 @@ switch ($action) {
         header('Location: index.php?action=login');
         break;
 
-    // --- MODULE 1 : FICHE MEDICALE & HISTORIQUE ---
+    
     case 'user_space':
         $auth->requireAuth();
         $uid = (int) $_SESSION['user_id'];
@@ -354,14 +342,14 @@ switch ($action) {
         header('Location: index.php?action=user_space');
         break;
 
-    // --- MODULE 2 : PROFILS MED.TN SIMPLIFIES & PRISE DE RDV ---
+    
     case 'directory':
         $auth->requireAuth();
         $spec = trim((string) ($_GET['specialty'] ?? ''));
         $gov = trim((string) ($_GET['governorate'] ?? ''));
         $q = trim((string) ($_GET['q'] ?? ''));
         $uid = (int) $_SESSION['user_id'];
-        // Position GPS utilisateur (depuis ?lat=&lng= ou session, défaut Tunis)
+        
         if (isset($_GET['lat'], $_GET['lng']) && is_numeric($_GET['lat']) && is_numeric($_GET['lng'])) {
             $gLat = (float) $_GET['lat'];
             $gLng = (float) $_GET['lng'];
@@ -440,7 +428,7 @@ switch ($action) {
         header('Location: index.php?action=user_space');
         break;
 
-    // --- MODULE 3 : CLINIQUES / OFFRES / CANDIDATURES ---
+    
     case 'offers':
         $auth->requireAuth();
         $gov = trim((string) ($_GET['governorate'] ?? ''));
@@ -485,7 +473,7 @@ switch ($action) {
         header('Location: index.php?action=offers');
         break;
 
-    // --- MODULES 4 & 5 : PARAPHARMACIE / PANIER / PAIEMENT ---
+    
     case 'store':
         $auth->requireAuth();
         $catId = (int) ($_GET['category_id'] ?? ($_GET['category'] ?? 0));
@@ -550,7 +538,7 @@ switch ($action) {
         header('Location: index.php?action=store');
         break;
 
-    // --- MODULE 6 : CHAT IA ORIENTATION SYMPTOMES + SECRETAIRE IA ---
+    
     case 'assistant':
         $auth->requireAuth();
         $uid = (int) $_SESSION['user_id'];
@@ -575,7 +563,7 @@ switch ($action) {
         ], 'layout');
         break;
 
-    // --- BACK OFFICE STRICTEMENT RESERVE AU ROLE 'admin' ---
+    
     case 'admin_space':
         $auth->requireRole('admin');
         $tab = trim((string) ($_GET['tab'] ?? 'users'));
@@ -837,7 +825,7 @@ switch ($action) {
         header('Location: index.php?action=admin_space&tab=fiches');
         break;
 
-    // --- ESPACE MEDECIN : AGENDA, SECRETAIRE & FICHES PATIENTS ---
+    
     case 'doctor_space':
         $auth->requireRole('doctor');
         $uid = (int) $_SESSION['user_id'];
@@ -1009,7 +997,7 @@ switch ($action) {
         header('Location: index.php?action=doctor_space&tab=fiches');
         break;
 
-    // --- ESPACE SECRETAIRE : AGENDA DU MEDECIN & FICHES ADMINISTRATIVES ---
+    
     case 'secretary_space':
         $auth->requireRole('secretary');
         $uid = (int) $_SESSION['user_id'];
@@ -1047,7 +1035,7 @@ switch ($action) {
         header('Location: index.php?action=secretary_space');
         break;
 
-    // --- ESPACE CLINIQUE : MEDECINS, OFFRES & CANDIDATURES ---
+    
     case 'clinic_space':
         $auth->requireRole('clinic');
         $uid = (int) $_SESSION['user_id'];

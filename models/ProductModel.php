@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * ProductModel — Entité pure MVC pour Produit & Catégorie (Module 4)
- */
 class ProductModel
 {
     private int $id = 0;

@@ -1,10 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel $doctor */
-/** @var AppointmentModel[] $appointments */
-/** @var UserModel[] $secretaries */
-/** @var ClinicOfferModel[] $secretaryOffers */
-/** @var CandidatureModel[] $secretaryCandidatures */
+
 $appointments = $appointments ?? [];
 $secretaries = $secretaries ?? [];
 $cabinetFiches = $cabinetFiches ?? [];
@@ -28,7 +24,6 @@ foreach ($appointments as $a) {
 $tariffInfo = AuthController::getRegulatedConsultationFee($doctor->getSpecialty());
 $durationMin = FrontController::getSpecialtyDurationMinutes($doctor->getSpecialty());
 
-// Trouver la fiche sélectionnée (pour affichage maître-détail propre)
 $selectedFiche = null;
 foreach ($cabinetFiches as $f) {
     if ((int) $f['id'] === $selectedFicheId) {
@@ -63,7 +58,6 @@ foreach ($cabinetFiches as $f) {
     </div>
 <?php endif; ?>
 
-<!-- SOUS-ONGLETS DU CABINET (UNIQUE NAVIGATION INTERNE) -->
 <div class="cabinet-tabs mb-24" role="tablist">
     <a href="index.php?action=doctor_space&tab=agenda" class="btn <?= $doctorTab === 'agenda' ? 'btn-primary' : 'btn-outline' ?>">
         <i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Mon Agenda (<?= $countTotal ?>)
@@ -152,7 +146,7 @@ foreach ($cabinetFiches as $f) {
     </section>
 
 <?php elseif ($doctorTab === 'fiches'): ?>
-    <!-- VUE MAITRE-DETAIL : RECHERCHE & LISTE COMPACTE A GAUCHE, FICHE COMPLETE A DROITE -->
+    
     <div class="fiche-master-detail mb-24">
         <aside class="card">
             <h2 style="margin-bottom:0.75rem;">Rechercher un patient</h2>
@@ -380,7 +374,7 @@ foreach ($cabinetFiches as $f) {
 
 <?php elseif ($doctorTab === 'secretary'): ?>
     <div class="grid-2 mb-24">
-        <!-- GAUCHE : SECRETAIRE ACTUELLE + RATTACHEMENT PAR EMAIL -->
+        
         <section class="card">
             <h2><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Ma Secrétaire Actuelle</h2>
             <?php if (empty($secretaries)): ?>
@@ -457,7 +451,7 @@ foreach ($cabinetFiches as $f) {
             </details>
         </section>
 
-        <!-- DROITE : RECRUTER UNE SECRETAIRE (OFFRE + CANDIDATURES) -->
+        
         <section class="card">
             <h2><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Recruter une Secrétaire Médicale</h2>
             <p class="muted" style="margin-top:0;font-size:0.85rem;">

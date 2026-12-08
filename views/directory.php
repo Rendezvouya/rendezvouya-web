@@ -1,6 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel[] $doctors */
+
 $doctors = $doctors ?? [];
 $catalog = $catalog ?? [];
 $filterSpec = $filterSpec ?? '';
@@ -22,7 +22,6 @@ $initialsFor = static function (string $fullName): string {
     return $ini !== '' ? $ini : 'MD';
 };
 
-// Données JSON pour la mini-carte (points rouges des médecins)
 $mapDoctors = [];
 foreach ($doctors as $doc) {
     $tariff = AuthController::getRegulatedConsultationFee($doc->getSpecialty());
@@ -39,7 +38,6 @@ foreach ($doctors as $doc) {
 }
 $mapDoctorsJson = htmlspecialchars((string) json_encode($mapDoctors, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
 
-// Pagination propre des cartes (12 par page), tandis que la mini-carte affiche TOUS les médecins filtrés
 $totalDoctors = count($doctors);
 $perPage = 12;
 $totalPages = max(1, (int) ceil($totalDoctors / $perPage));
@@ -55,7 +53,6 @@ $pageUrl = static function (int $p) use ($filterSpec, $filterGov, $filterQuery):
 };
 ?>
 
-<!-- PERSONALIZED CLIENT WELCOME BANNER -->
 <section class="client-welcome mb-24" aria-labelledby="welcome-heading">
     <div class="client-welcome-text">
         <span class="hero-eyebrow"><i class="fa-solid fa-sparkles" aria-hidden="true"></i> Espace Santé Personnel</span>
@@ -99,7 +96,6 @@ $pageUrl = static function (int $p) use ($filterSpec, $filterGov, $filterQuery):
     </div>
 <?php endif; ?>
 
-<!-- SEARCH & SPECIALTY CHIPS -->
 <section class="card search-panel mb-24" aria-label="Rechercher un médecin">
     <form method="GET" action="index.php" class="filter-bar">
         <input type="hidden" name="action" value="directory">
@@ -144,7 +140,6 @@ $pageUrl = static function (int $p) use ($filterSpec, $filterGov, $filterQuery):
     </div>
 </section>
 
-<!-- MINI-CARTE INTERACTIVE DES MEDECINS A PROXIMITE -->
 <section class="card mb-24" aria-label="Carte des médecins à proximité">
     <div class="map-card-header">
         <div>
@@ -172,7 +167,6 @@ $pageUrl = static function (int $p) use ($filterSpec, $filterGov, $filterQuery):
     </div>
 </section>
 
-<!-- DOCTOR CARDS GRID -->
 <?php if (empty($doctors)): ?>
     <div class="card empty-state">
         <i class="fa-solid fa-user-doctor" aria-hidden="true"></i>

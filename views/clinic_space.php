@@ -1,9 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel $clinic */
-/** @var UserModel[] $doctors */
-/** @var ClinicOfferModel[] $offers */
-/** @var CandidatureModel[] $candidatures */
+
 $doctors = $doctors ?? [];
 $offers = $offers ?? [];
 $candidatures = $candidatures ?? [];
@@ -44,12 +41,11 @@ $flashSuccess = $flashSuccess ?? '';
     </div>
 </div>
 
-<!-- 1. CANDIDATURES DE MEDECINS SOUHAITANT REJOINDRE LA CLINIQUE -->
 <?php if (!empty($selectedCandDetail)): ?>
     <?php
-    /** @var CandidatureModel $detailCand */
+    
     $detailCand = $selectedCandDetail['candidature'];
-    /** @var UserModel|null $detailApp */
+    
     $detailApp = $selectedCandDetail['applicant'] ?? null;
     $detailCerts = $selectedCandDetail['certificates'] ?? [];
     $offerMeta = $selectedCandDetail['offerMeta'] ?? [];
@@ -177,7 +173,6 @@ $flashSuccess = $flashSuccess ?? '';
     <?php endif; ?>
 </section>
 
-<!-- 2. MEDECINS DE LA CLINIQUE (MEME GOUVERNORAT) -->
 <section class="card mb-24">
     <h2>Médecins de la clinique — <?= $e($clinic->getGovernorate()) ?></h2>
     <?php if (empty($doctors)): ?>
@@ -212,7 +207,6 @@ $flashSuccess = $flashSuccess ?? '';
     <?php endif; ?>
 </section>
 
-<!-- 3. PUBLIER UNE OFFRE + MES OFFRES -->
 <div class="grid-2">
     <section class="card">
         <h2>Publier une offre de recrutement</h2>

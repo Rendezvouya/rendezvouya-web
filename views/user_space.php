@@ -1,7 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel $user */
-/** @var AppointmentModel[] $appointments */
+
 $history = $history ?? [];
 $appointments = $appointments ?? [];
 $errors = $errors ?? [];

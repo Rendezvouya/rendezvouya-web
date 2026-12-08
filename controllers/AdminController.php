@@ -14,11 +14,6 @@ require_once __DIR__ . '/../models/FicheEntryModel.php';
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/AuthController.php';
 
-/**
- * AdminController — Back Office Rendezvouya (Workshop 1 + Workshop 2)
- * Protégé strictement par AuthController::requireRole('admin').
- * Supervise le CRUD complet Utilisateurs & Rôles ainsi que tous les modules métiers.
- */
 class AdminController extends BaseController
 {
     private PDO $db;
@@ -637,9 +632,9 @@ class AdminController extends BaseController
         return ['success' => true, 'message' => "Commande #{$id} supprimée."];
     }
 
-    // ------------------------------------------------------------------------
-    // MODULE 4 : DOSSIERS PATIENTS (patient_fiches) & ORDONNANCES (fiche_entries)
-    // ------------------------------------------------------------------------
+    
+    
+    
 
     public function createFiche(array $post, int $adminId): array
     {

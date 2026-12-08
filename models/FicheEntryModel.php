@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * FicheEntryModel — Entité pure MVC pour Consultation / Ordonnance (Module 4)
- */
 class FicheEntryModel
 {
     private int $id = 0;

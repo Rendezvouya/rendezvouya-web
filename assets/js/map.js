@@ -1,6 +1,4 @@
-/**
- * Rendezvouya — Mini-Carte interactive (Leaflet + OpenStreetMap) & Calcul de distance (Haversine)
- */
+
 document.addEventListener('DOMContentLoaded', () => {
     const TUNIS_DEFAULT = { lat: 36.8065, lng: 10.1815 };
 

@@ -2,9 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * CandidatureModel — Entité pure MVC pour les Candidatures Cliniques (Module 3)
- */
 class CandidatureModel
 {
     private int $id = 0;

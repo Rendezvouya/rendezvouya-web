@@ -1,6 +1,6 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
-/** @var UserModel[] $doctors */
+
 $doctors = $doctors ?? [];
 $doctorCount = (int) ($doctorCount ?? count($doctors));
 $catalog = $catalog ?? [];
@@ -17,7 +17,6 @@ $initialsFor = static function (string $fullName): string {
 };
 ?>
 
-<!-- HERO SECTION -->
 <section class="hero-banner" aria-labelledby="hero-title">
     <div class="hero-content">
         <span class="hero-eyebrow">
@@ -97,7 +96,6 @@ $initialsFor = static function (string $fullName): string {
     </div>
 </section>
 
-<!-- SERVICES SECTION -->
 <section id="services" class="landing-section" aria-labelledby="services-heading">
     <div class="section-heading">
         <span class="section-kicker">Tout-en-un</span>
@@ -132,7 +130,6 @@ $initialsFor = static function (string $fullName): string {
     </div>
 </section>
 
-<!-- FEATURED DOCTORS PREVIEW -->
 <?php if (!empty($doctors)): ?>
 <section id="medecins" class="landing-section" aria-labelledby="doctors-heading">
     <div class="section-heading section-heading--split">
@@ -178,7 +175,6 @@ $initialsFor = static function (string $fullName): string {
 </section>
 <?php endif; ?>
 
-<!-- HOW IT WORKS -->
 <section id="comment-ca-marche" class="landing-section" aria-labelledby="steps-heading">
     <div class="section-heading">
         <span class="section-kicker">Simple &amp; rapide</span>
@@ -207,7 +203,6 @@ $initialsFor = static function (string $fullName): string {
     </div>
 </section>
 
-<!-- BOTTOM CTA -->
 <?php if (!$isLogged): ?>
 <section class="cta-banner" aria-labelledby="cta-title">
     <div>

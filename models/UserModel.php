@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * UserModel — Entité pure MVC (Workshop 1)
- * Contient UNIQUEMENT des attributs privés typés, des getters/setters et fromArray().
- * Aucune requête SQL ni logique métier.
- */
 class UserModel
 {
     private int $id = 0;

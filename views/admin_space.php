@@ -1,21 +1,21 @@
 <?php
 $e = static fn (?string $val): string => htmlspecialchars((string) $val, ENT_QUOTES, 'UTF-8');
 $stats = $stats ?? ['total_users' => 0, 'admins' => 0, 'doctors' => 0, 'patients' => 0, 'clinics' => 0, 'appointments' => 0, 'orders' => 0];
-/** @var UserModel[] $users */
+
 $users = $users ?? [];
-/** @var AppointmentModel[] $appointments */
+
 $appointments = $appointments ?? [];
-/** @var ClinicOfferModel[] $offers */
+
 $offers = $offers ?? [];
-/** @var CandidatureModel[] $candidatures */
+
 $candidatures = $candidatures ?? [];
-/** @var ProductModel[] $products */
+
 $products = $products ?? [];
-/** @var OrderModel[] $orders */
+
 $orders = $orders ?? [];
-/** @var PatientFicheModel[] $fiches */
+
 $fiches = $fiches ?? [];
-/** @var FicheEntryModel[] $ficheEntries */
+
 $ficheEntries = $ficheEntries ?? [];
 $categories = $categories ?? [];
 $bloodGroups = $bloodGroups ?? ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -38,7 +38,6 @@ $flashSuccess = $flashSuccess ?? '';
     </div>
 <?php endif; ?>
 
-<!-- KPIs -->
 <section class="kpi-grid">
     <div class="kpi-card">
         <span class="kpi-label">Utilisateurs</span>
@@ -63,7 +62,7 @@ $flashSuccess = $flashSuccess ?? '';
 </section>
 
 <?php if ($activeTab === 'users'): ?>
-    <!-- Formulaire Création Utilisateur -->
+    
     <section class="admin-card mb-20">
         <div class="admin-card-header">
             <h2>Ajouter un utilisateur</h2>
@@ -130,7 +129,7 @@ $flashSuccess = $flashSuccess ?? '';
         </form>
     </section>
 
-    <!-- Panneau Modification Utilisateur (masqué par défaut) -->
+    
     <section id="edit-user-panel" class="admin-card mb-20 is-hidden">
         <div class="admin-card-header">
             <h2>Modifier l'utilisateur <span id="edit-user-badge" class="badge badge-info"></span></h2>
@@ -202,10 +201,10 @@ $flashSuccess = $flashSuccess ?? '';
         </form>
     </section>
 
-    <!-- Fiche Détaillée Utilisateur (Read CRUD) -->
+    
     <?php if (!empty($selectedUserDetail)): ?>
         <?php
-        /** @var UserModel $detailUser */
+        
         $detailUser = $selectedUserDetail['user'];
         $detailCerts = $selectedUserDetail['certificates'] ?? [];
         $detailEmp = $selectedUserDetail['employerDoctor'] ?? null;
@@ -324,7 +323,7 @@ $flashSuccess = $flashSuccess ?? '';
         </section>
     <?php endif; ?>
 
-    <!-- Liste des Utilisateurs -->
+    
     <section class="admin-card">
         <div class="admin-card-header">
             <h2>Liste des utilisateurs (<?= count($users) ?>)</h2>
